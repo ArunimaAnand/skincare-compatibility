@@ -12,8 +12,8 @@ flowchart LR
     C --> E["Model comparison<br/>LightGBM + matched ablations"]
     D --> E
     E --> F["Team<br/>Results + notebook + presentation"]
-    classDef default fill:#EEF2F6,stroke:#71849A,color:#243447,stroke-width:1px;
-    linkStyle default stroke:#71849A,stroke-width:1.5px;
+    classDef default fill:#F9EFF2,stroke:#BE99A5,color:#49343D,stroke-width:1px;
+    linkStyle default stroke:#BE99A5,stroke-width:1.5px;
 ```
 
 *Planned workflow; implementation and evaluation are pending.*
@@ -29,10 +29,10 @@ flowchart LR
 
 ## B. Data audit and feature table
 
-1. Download the Kaggle dataset into Git-ignored `data/raw/` and keep the original files unchanged. Verify `product_info.csv` and all `reviews_*.csv` are present; log their exact names and sizes.
+1. Use the six versioned `data/*.csv.gz` files. Read them directly or extract unchanged CSVs into ignored `data/raw/`. Verify file hashes against `docs/dataset_manifest.json`.
 2. Inspect schema/dtypes: `product_id`, `author_id`, `skin_type`, `is_recommended`, `submission_time`, optional `rating` and `review_text`; catalog `product_id`, `brand_name`, categories, `price_usd`, `ingredients`. Report missing labels, unknown skin types, product join coverage, unique product/reviewer counts, class rate by skin type, ingredient availability, duplicates.
 3. Restrict to skincare (verify category values rather than assume). Convert labels explicitly; normalize skin-type strings. Do not make review text or rating a predictor of its own outcome. Keep product attributes stable and note dataset snapshot limitations.
-4. Generate one `row_id` per observation and write data dictionary plus a data quality table. Save cleaned, minimal `data/processed/*.parquet` locally (Git-ignored). Keep no raw CSV in the repository.
+4. Generate one `row_id` per observation and write data dictionary plus a data quality table. Save cleaned, minimal `data/processed/*.parquet` locally (Git-ignored). Keep extracted CSV duplicates out of Git; the compressed source files are already tracked.
 
 **Acceptance criterion:** no duplicate `row_id`, known join coverage, valid label mapping, documented exclusions and missingness; audit plots plus a CSV or JSON audit report.
 

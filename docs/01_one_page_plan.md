@@ -9,8 +9,8 @@ flowchart LR
     A["Review outcome<br/>Recommend or not"] --> B["Compare features<br/>Metadata + skin type + ingredients"]
     B --> C["Two settings<br/>Known and unseen products"]
     C --> D["Evidence<br/>Average precision + calibration"]
-    classDef default fill:#EEF2F6,stroke:#71849A,color:#243447,stroke-width:1px;
-    linkStyle default stroke:#71849A,stroke-width:1.5px;
+    classDef default fill:#F9EFF2,stroke:#BE99A5,color:#49343D,stroke-width:1px;
+    linkStyle default stroke:#BE99A5,stroke-width:1.5px;
 ```
 
 *Planned workflow; implementation and evaluation are pending.*

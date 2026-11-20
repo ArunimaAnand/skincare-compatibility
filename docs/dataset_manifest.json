@@ -5,38 +5,56 @@
   "download_date": "2026-11-20",
   "license": "CC BY 4.0",
   "license_url": "https://creativecommons.org/licenses/by/4.0/",
-  "changes": "None; original downloaded archive and extracted CSVs",
+  "changes": "Original CSV contents preserved; deterministic gzip compression added for repository storage",
   "archive_sha256": "da149ba6114abbe9c197fe7e0b072bd0e234f64fe956a423c5a2b12cd6a829e6",
   "files": [
     {
       "file": "product_info.csv",
       "bytes": 7912721,
-      "sha256": "d5ddb391be522e7bfcecbba93dd61129217c1381bf14a7580c0f6097ac8da063"
+      "sha256": "d5ddb391be522e7bfcecbba93dd61129217c1381bf14a7580c0f6097ac8da063",
+      "repository_file": "data/product_info.csv.gz",
+      "compressed_bytes": 1324939,
+      "compressed_sha256": "cbf8482ba574558c077c95f9b6e4a3f2dd693bab48ed5a7e9d9ba0c7161127bf"
     },
     {
       "file": "reviews_0-250.csv",
       "bytes": 282260770,
-      "sha256": "97c0e4beb282c8e85172dba7d7d08af454665a9c3cee95e446ae344639e27a82"
+      "sha256": "97c0e4beb282c8e85172dba7d7d08af454665a9c3cee95e446ae344639e27a82",
+      "repository_file": "data/reviews_0-250.csv.gz",
+      "compressed_bytes": 80603678,
+      "compressed_sha256": "5fce507da0621328d006d167428e0d964b22d1f408bf63373d6e060c1e65dcd5"
     },
     {
       "file": "reviews_1250-end.csv",
       "bytes": 24193736,
-      "sha256": "54d9ec2339dab3661ce2d58af883f8c8c29080918ce906b0bc0c83997d12cab0"
+      "sha256": "54d9ec2339dab3661ce2d58af883f8c8c29080918ce906b0bc0c83997d12cab0",
+      "repository_file": "data/reviews_1250-end.csv.gz",
+      "compressed_bytes": 7305470,
+      "compressed_sha256": "6f205312ae5729840297b0eeb3e3a8df3a351b6acf0712e6d43e3eef68f0972b"
     },
     {
       "file": "reviews_250-500.csv",
       "bytes": 100294822,
-      "sha256": "a84ce0dae70025d22d16bd8488d88223e9401a448fad42b10c8446b913c26133"
+      "sha256": "a84ce0dae70025d22d16bd8488d88223e9401a448fad42b10c8446b913c26133",
+      "repository_file": "data/reviews_250-500.csv.gz",
+      "compressed_bytes": 28532060,
+      "compressed_sha256": "c99030d51d989d8463e44e29e15b18864c64dcff3d447b19c19b5b3ef298f1d2"
     },
     {
       "file": "reviews_500-750.csv",
       "bytes": 56306953,
-      "sha256": "7ebed9367af4325ac3ebef6d21971932d9cb1476aa681cfc91a7fbf0e7f767d5"
+      "sha256": "7ebed9367af4325ac3ebef6d21971932d9cb1476aa681cfc91a7fbf0e7f767d5",
+      "repository_file": "data/reviews_500-750.csv.gz",
+      "compressed_bytes": 15985553,
+      "compressed_sha256": "aa4eaf849b7370a96f14ed13963e0e5d4067a19e9b896427f5a047072a2cf78d"
     },
     {
       "file": "reviews_750-1250.csv",
       "bytes": 57980731,
-      "sha256": "2db1f683b8512eda6894f2ebbc3cde5b899c7a680da5bae97ff4f70c0945a6ca"
+      "sha256": "2db1f683b8512eda6894f2ebbc3cde5b899c7a680da5bae97ff4f70c0945a6ca",
+      "repository_file": "data/reviews_750-1250.csv.gz",
+      "compressed_bytes": 16582899,
+      "compressed_sha256": "995ad9d7f7cf89336e14031984b11103c01dcc3087cde4311a52928912f57ce3"
     }
   ]
 }

@@ -12,7 +12,7 @@ Read README.md and the three plans under docs/ before proposing changes. The ori
 - Only implement functionality when the user explicitly requests it
 - Do not invent data audits, model results, tests or completed milestones
 - Use small, readable modules and reviewed pull requests when implementation starts
-- Do not commit raw reviews, credentials, model artifacts or local outputs; the original dataset is shared through the private release
+- The six source CSVs are tracked as compressed files in data/ at the user’s request. Do not commit extracted duplicates, credentials, model artifacts or generated local outputs
 - Preserve other contributors' work and discuss shared interfaces before changing them
 
 ## Proposed research safeguards

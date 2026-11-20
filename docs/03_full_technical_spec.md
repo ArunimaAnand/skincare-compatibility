@@ -14,8 +14,8 @@ flowchart LR
     E --> G["Validation selection<br/>Then fixed test evaluation"]
     F --> H["Report A and B separately<br/>AP + calibration + uncertainty"]
     G --> H
-    classDef default fill:#EEF2F6,stroke:#71849A,color:#243447,stroke-width:1px;
-    linkStyle default stroke:#71849A,stroke-width:1.5px;
+    classDef default fill:#F9EFF2,stroke:#BE99A5,color:#49343D,stroke-width:1px;
+    linkStyle default stroke:#BE99A5,stroke-width:1.5px;
 ```
 
 *Planned workflow; implementation and evaluation are pending.*
@@ -104,7 +104,7 @@ Proposed boundaries are data preparation, ingredient transformation, baseline tr
 
 **Saved prediction format:** `row_id, y_true, y_prob, protocol, split_name, model_name` plus `skin_type`, `product_id` for diagnostics. One model per file is fine. Lock `row_id` uniqueness. Final notebook should present executed code/figures and not rely on graders re-running code.
 
-**Pull requests:** one meaningful branch/PR per workstream, require one teammate to review key scientific assumptions, especially leakage. Run unit tests on synthetic CSVs. Keep manual-only data download; never include private Kaggle keys.
+**Pull requests:** one meaningful branch/PR per workstream, require one teammate to review key scientific assumptions, especially leakage. Run unit tests on synthetic CSVs. Use the versioned compressed source files in data/; never include private Kaggle keys.
 
 ## 8. Project-specific risks and mitigations
 
@@ -121,7 +121,7 @@ Proposed boundaries are data preparation, ingredient transformation, baseline tr
 
 ## 9. GitHub repository and submission files
 
-Use `README.md` as accessible project overview and `AGENTS.md` as Codex work instructions. `.gitignore` excludes `data/raw`, `data/processed`, results large artifacts, `.venv`, caches, downloaded account exports and local `private_context/`. Commit only code, figures (if small), summaries and course PDF supplied by team.
+Use `README.md` as accessible project overview and `AGENTS.md` as Codex work instructions. `.gitignore` excludes `data/raw`, `data/processed`, results large artifacts, `.venv`, caches, downloaded account exports and local `private_context/`. The six original source files are tracked as data/*.csv.gz. Apart from these versioned inputs, commit only code, small figures, summaries and supplied course materials.
 
 **Assignment source requires:** `workbook.html` begins with `<!DOCTYPE html>` and opens in browser; `video_url.txt` contains one link to an accessible MP4 (Google Drive with anyone-with-link, or YouTube); later peer-grade using `responses.txt`. The video must be playable/downloadable; the assignment autograder checks download, >1MB and video/mp4 for Drive links. Presentation five sections: predictive task; EDA/collection/preprocessing; modeling; evaluation; related work. Rubric lists 5 marks each + 4 for peer grading = 29. Deadline tentatively Tue Week 10, final exact time on Gradescope. No ordinary late submissions.
 
