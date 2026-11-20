@@ -6,9 +6,10 @@ Can skin type and ingredients explain why a reviewer does not recommend a produc
 
 ## Project status
 
-- Repository and planning documents are ready
+- Initial repository structure is ready for group review
 - Dataset v2 is available in [Releases](https://github.com/ArunimaAnand/skincare-compatibility/releases/tag/data-sephora-v2)
-- Data audit, model implementation and experiments are next
+- Scope, responsibilities and technical choices are still being discussed
+- Data audit, model implementation and experiments have not started
 
 ## Planned process
 
@@ -37,14 +38,9 @@ flowchart LR
 - **Technical design:** see the [specification](docs/03_full_technical_spec.md)
 - **Contribute:** use a branch and a reviewed pull request — [workflow](CONTRIBUTING.md)
 
-## Team
+## Collaboration
 
-| Member | Ownership |
-| --- | --- |
-| Edith | Data, EDA and split implementation |
-| Hannah | Baselines and logistic regression |
-| Arunima | Experimental design, LightGBM and ablations |
-| Brianna | Ingredients, evaluation and related work |
+This is a shared project skeleton. The plans describe options for group discussion; individual assignments, implementation choices and dates will be agreed together.
 
 <details>
 <summary>Repository layout and research safeguards</summary>

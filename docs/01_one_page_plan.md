@@ -1,5 +1,7 @@
 # ONE-PAGE PLAN — Skincare Compatibility (CSE 258, Fall 2026)
 
+> Draft for group discussion. Scope, methods, ownership and schedule are not finalized. No implementation or experiments have started.
+
 ## Study at a glance
 
 ```mermaid
@@ -29,8 +31,8 @@ flowchart LR
 
 **Metrics.** PR-AUC on `y=1` (primary), ROC-AUC, Brier score + reliability plot, recall among top 10% predicted risk, subgroup metrics with denominators, confidence intervals for key comparisons (resample products for cold start). State class prevalence and compare with a constant baseline.
 
-**Ownership (confirmed).** **Edith**: download, joins, cleaning, EDA, deterministic split manifests (with Arunima's protocol). **Hannah**: M0/M1/logistic regression; optional MF if warranted. **Arunima**: problem definition, split review, architecture, LightGBM, ablations, model-comparison integration. **Brianna**: ingredient parser/featurizer, `evaluate()` API, figures, calibration, literature. Each codes, reviews and presents.
+**Collaboration.** Workstream ownership will be agreed by the group.
 
-**Timing (working plan, not Gradescope facts).** Fri Nov 20: agree on target/protocol. Nov 20–22: audited data and split manifests; baseline and evaluation API. Nov 23–25: logistic/LightGBM, ingredients, two protocols, first ablations. Nov 26–28: error analysis, uncertainty, freeze figures/results. Nov 29–30: merge executed notebook, slides, ~20-min MP4, verify download, export HTML and rehearse. Assignment PDF says tentatively Tue of week 10 (Dec 1); **verify Gradescope exact cutoff**. Later complete peer grading.
+**Timing.** Agree on scope first, then audit data, review splits, implement baselines and compare models. Dates remain to be confirmed by the group and official course requirements.
 
 **Submission.** `workbook.html` (fully executed, readable without running), `video_url.txt` (one accessible Google Drive MP4 or YouTube link), and later `responses.txt` for peer grading. Five 5-mark sections: task, data/EDA, modeling, evaluation, related work; 4 extra marks for peer grading. Avoid unnecessary chatbot/LLM, live deployment and unsupported clinical claims.

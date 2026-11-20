@@ -1,5 +1,7 @@
 # FULL TECHNICAL SPECIFICATION — research, data, models, tests, evaluation and delivery
 
+> Draft for group discussion. Scope, methods, ownership and schedule are not finalized. No implementation or experiments have started.
+
 ## Evaluation architecture
 
 ```mermaid
@@ -98,7 +100,7 @@ Validate `0<=y_prob<=1`, no NaNs, same row IDs and label alignment across model 
 
 ## 7. Collaboration interface and suggested APIs
 
-Edith writes processed data with `row_id`, `product_id`, `author_id`, `skin_type`, target, allowed product feature columns, `submission_time` and protocol split IDs. She publishes a stable data dictionary. Brianna exposes `fit_transform_ingredients(train_product_table)` and `transform_ingredients(product_table)` without learning from held-out products. Hannah exposes training functions for global rates, smoothed history, logistic. Arunima exposes structured LightGBM training and ablation runner with same row and split protocols. Brianna exposes shared evaluation `evaluate()`.
+Proposed boundaries are data preparation, ingredient transformation, baseline training, comparative modeling and shared evaluation. Owners and function signatures remain open for group review. Each implementation should preserve stable row IDs and use the same agreed split manifest for a given protocol.
 
 **Saved prediction format:** `row_id, y_true, y_prob, protocol, split_name, model_name` plus `skin_type`, `product_id` for diagnostics. One model per file is fine. Lock `row_id` uniqueness. Final notebook should present executed code/figures and not rely on graders re-running code.
 

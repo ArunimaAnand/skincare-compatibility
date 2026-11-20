@@ -1,13 +1,15 @@
 # IMPLEMENTATION PLAN — Condensed, ~2-page handoff
 
+> Draft for group discussion. Scope, methods, ownership and schedule are not finalized. No implementation or experiments have started.
+
 ## Implementation sequence
 
 ```mermaid
 flowchart LR
-    A["Edith<br/>Audit + cleaned table"] --> B["Arunima + Edith<br/>Review and freeze splits"]
-    B --> C["Hannah<br/>Baseline models"]
-    B --> D["Brianna<br/>Ingredients + evaluation API"]
-    C --> E["Arunima<br/>LightGBM + matched ablations"]
+    A["Data preparation<br/>Audit + cleaned table"] --> B["Protocol review<br/>Review and freeze splits"]
+    B --> C["Baselines<br/>Baseline models"]
+    B --> D["Shared features<br/>Ingredients + evaluation API"]
+    C --> E["Model comparison<br/>LightGBM + matched ablations"]
     D --> E
     E --> F["Team<br/>Results + notebook + presentation"]
     classDef default fill:#EEF2F6,stroke:#71849A,color:#243447,stroke-width:1px;
@@ -25,7 +27,7 @@ flowchart LR
 
 **Hypotheses to test rather than assume:** (H1) skin-type information adds signal beyond product metadata; (H2) ingredients add signal beyond metadata + skin type; (H3) ingredient features help more under product cold start than known-product setting. Strong negative findings with explanations are acceptable.
 
-## B. Data audit and feature table — Edith lead; Brianna on ingredients
+## B. Data audit and feature table
 
 1. Download the Kaggle dataset into Git-ignored `data/raw/` and keep the original files unchanged. Verify `product_info.csv` and all `reviews_*.csv` are present; log their exact names and sizes.
 2. Inspect schema/dtypes: `product_id`, `author_id`, `skin_type`, `is_recommended`, `submission_time`, optional `rating` and `review_text`; catalog `product_id`, `brand_name`, categories, `price_usd`, `ingredients`. Report missing labels, unknown skin types, product join coverage, unique product/reviewer counts, class rate by skin type, ingredient availability, duplicates.
@@ -34,7 +36,7 @@ flowchart LR
 
 **Acceptance criterion:** no duplicate `row_id`, known join coverage, valid label mapping, documented exclusions and missingness; audit plots plus a CSV or JSON audit report.
 
-## C. Design and freeze two split manifests — Arunima design, Edith implementation
+## C. Design and freeze two split manifests
 
 **Protocol A / known products (chronological):** Sort by `submission_time`; roughly 70% train, 15% val, 15% test by time, recording cutoffs. For *known-product* headline results, restrict test observations to products appearing in training; show how many are excluded. Train-only product averages/target encodings. If training examples use product-level target encodings, make them out-of-fold or past-only. No future information from validation or test.
 
@@ -53,27 +55,22 @@ Use deterministic random seeds, saved manifests (`row_id, split`) and tests. **D
 
 Everyone writes prediction tables with `row_id, y_true, y_prob, model, protocol, split`. Shared evaluation code validates identical row IDs.
 
-## E. Evaluate and report — Brianna lead; Arunima owns comparative interpretation
+## E. Evaluate and report
 
 **Primary:** average precision / PR-AUC for dissatisfied (`y=1`); show the positive-class prevalence and constant baseline. **Secondary:** ROC-AUC, Brier score, reliability plots, top-10%-risk recall, skin-type-group comparisons with denominators. Report test performance **separately** for Protocol A and B. For key ablations, report test deltas with uncertainty via product-level bootstrap for cold start; choose all modeling decisions using validation only. Avoid overclaiming ingredient mechanisms or generalization to shoppers who did not post reviews.
 
 **Four key figures:** dissatisfaction prevalence by skin type/category (EDA, not a causal conclusion); PR curve/summary table by model; calibration curve; cold-start ingredient ablation with uncertainty. Add one concise error/limitations slide.
 
-## F. Ownership and integration
+## F. Collaboration and integration
 
-- **Edith:** ingest/join/clean, data dictionary and EDA, implement split manifests under agreed spec.
-- **Hannah:** M0/M1/logistic and optional MF if density audit supports it; baseline documentation.
-- **Arunima:** final hypotheses and protocols, code review for leakage, LightGBM, ablation experiments, master results tables, integration.
-- **Brianna:** ingredient parser/vocabulary and feature API, shared evaluation functions, calibration/subgroup results, related work.
-
-Schedule shared function signatures by Nov 21: `load_data()` / `load_splits()` / `transform_ingredients(train_products, held_out_products)` / `evaluate(y_true,y_prob,group)`. Run one tiny end-to-end demonstration with simple baseline before parallel feature development. Each member adds work via branch + reviewed pull request.
+Workstream ownership and shared interfaces are pending group agreement. Proposed workstreams are data preparation, baseline models, ingredient features, evaluation and comparative experiments. Changes should use focused branches and reviewed pull requests.
 
 ## G. Dates, submission and risk control
 
-**Nov 20** (Friday): confirm target, roles, exact Gradescope date and data source. **Nov 21–22:** complete audit, locked split files and baseline/evaluator interfaces. **Nov 23–25:** all primary models and initial experiments. **Nov 26–28:** feature ablation, uncertainty, error analysis; take Thanksgiving availability into account. **Nov 29:** freeze notebook results and slides. **Nov 30:** record/rehearse/export/test final artifacts. **Tentative Dec 1:** submit; actual Gradescope cutoff overrides. Later, perform peer grading.
+The group will agree on milestones after reviewing scope and data availability. Verify the official course deadline before setting dates.
 
 **Deliver exactly what assignment asks:** self-contained Jupyter notebook exported as `workbook.html`; ~20-minute MP4 linked in `video_url.txt` (Drive anyone-with-link access or public YouTube); later `responses.txt` peer grading. Five assessed components: task, EDA, modeling, evaluation, related work. You do not need an LLM, webapp or clinical claims. No fabricated results; report why negative findings might occur.
 
 ## H. Immediate next action
 
-Edith runs the supplied `python -m src.audit_data --data-dir data/raw` after downloading files. Everyone reviews the generated audit report. **Do not choose MF, final feature encodings or hyperparameters until actual sample sizes and missingness are known.** Then lock the manifests and get M0 + evaluator to run end to end. All other modeling follows that foundation.
+Review the proposed scope together. The audit script and tests do not exist yet; agree on their interfaces and acceptance checks before implementation. Data auditing and split review precede modeling.

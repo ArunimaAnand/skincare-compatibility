@@ -1,6 +1,6 @@
 # Contributing
 
-1. Create a focused branch from `main`, for example `hannah/baselines`.
+1. Create a focused branch from `main`, for example `feature/data-audit`.
 2. Keep changes within your workstream and coordinate shared interfaces before implementation.
 3. Open a pull request describing the change, evidence checked and open questions. Request a teammate review before merging.
 4. Once code exists, add meaningful tests alongside it. No test suite or CI is configured yet.
