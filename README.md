@@ -12,19 +12,45 @@ Use the [Sephora products and skincare reviews dataset](https://www.kaggle.com/d
 
 Compare metadata alone, metadata plus skin type, and metadata plus skin type and ingredients. Begin with constant/historical baselines and logistic regression; add LightGBM and ingredient ablations after the data audit and split review. This study concerns reported satisfaction, with no clinical or causal claims.
 
+**1. Data and evaluation splits**
+
 ```mermaid
-flowchart TD
-    A[Product catalog and reviews] --> B[Audit, clean and join]
-    B --> C[Freeze split manifests]
-    C --> D[Chronological known products]
-    C --> E[Entirely unseen products]
-    D --> F[Train-only feature processing]
-    E --> F
-    F --> G[Baselines and matched feature ablations]
-    G --> H[Evaluate each protocol separately]
+flowchart LR
+    A[("Sephora data<br/>Product catalog + reviews")] --> B["Audit and join<br/>product_id · stable row_id<br/>Explicit recommendation labels"]
+    B --> C["Protocol A · Known products<br/>Chronological train / val / test<br/>Test products have training history"]
+    B --> D["Protocol B · Unseen products<br/>Group split by product_id<br/>Zero product overlap across splits"]
+
+    classDef source fill:#DBEAFE,stroke:#2563EB,color:#172554,stroke-width:2px;
+    classDef process fill:#EFF6FF,stroke:#60A5FA,color:#172554,stroke-width:2px;
+    classDef protocol fill:#1E40AF,stroke:#1E3A8A,color:#FFFFFF,stroke-width:2px;
+    class A source;
+    class B process;
+    class C,D protocol;
+    linkStyle default stroke:#3B82F6,stroke-width:2px;
 ```
 
-*The diagram describes the planned pipeline.* Primary evaluation will use average precision for non-recommendation, with calibration, subgroup checks and uncertainty. Review text, own ratings, helpfulness and catalog-wide outcome aggregates are excluded from predictors. Fit preprocessing on training data and select settings using validation only.
+**2. Modeling and comparison — run independently for each protocol**
+
+```mermaid
+flowchart LR
+    A["Train-only preprocessing<br/>Encode brand, category and skin type<br/>Transform price · fit ingredient vocabulary"] --> B["Matched feature ablations<br/>Metadata<br/>+ skin type<br/>+ ingredients"]
+    B --> C["Model comparison<br/>Constant and historical baselines<br/>Logistic regression · LightGBM<br/>Select settings on validation"]
+    C --> D["Held-out evaluation<br/>Average precision · ROC-AUC<br/>Brier score · calibration<br/>Subgroups · uncertainty"]
+
+    classDef process fill:#EFF6FF,stroke:#60A5FA,color:#172554,stroke-width:2px;
+    classDef features fill:#DBEAFE,stroke:#2563EB,color:#172554,stroke-width:2px;
+    classDef model fill:#BFDBFE,stroke:#1D4ED8,color:#172554,stroke-width:2px;
+    classDef output fill:#1E40AF,stroke:#1E3A8A,color:#FFFFFF,stroke-width:2px;
+    class A process;
+    class B features;
+    class C model;
+    class D output;
+    linkStyle default stroke:#3B82F6,stroke-width:2px;
+```
+
+*Both diagrams describe planned work.* Predict the probability of non-recommendation (`y = 1`). Compare feature ablations within the same model family using identical evaluation rows. Report the two protocols separately; history-based baselines need a fallback for unseen products.
+
+Review text, own ratings, helpfulness and catalog-wide outcome aggregates are excluded from predictors. Fit preprocessing and historical features using training data only, with out-of-fold or past-only encodings for training rows. Freeze modeling choices after validation and before test evaluation.
 
 ## Repository map
 
