@@ -52,6 +52,10 @@ flowchart LR
 
 Review text, own ratings, helpfulness and catalog-wide outcome aggregates are excluded from predictors. Fit preprocessing and historical features using training data only, with out-of-fold or past-only encodings for training rows. Freeze modeling choices after validation and before test evaluation.
 
+## Data setup
+
+**Data is not included yet.** Download the Kaggle source files and place `product_info.csv` and all `reviews_*.csv` files in your local `data/raw/` folder. Git ignores the dataset, processed tables and split manifests. See the [data setup guide](data/README.md) for team versioning, audit responsibilities and the two split protocols. Modeling starts after the audit and split review.
+
 ## Repository map
 
 | Path | Purpose |
