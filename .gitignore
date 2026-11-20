@@ -1,0 +1,37 @@
+# Local environments and Python output
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+build/
+dist/
+# Credentials and private context
+.env
+.env.*
+!.env.example
+kaggle.json
+*.pem
+*.key
+private_context/
+# Dataset files and experiment outputs
+data/*
+!data/README.md
+results/*
+!results/README.md
+*.parquet
+*.pkl
+*.pickle
+*.joblib
+*.model
+# Downloaded archives and recordings
+*.zip
+*.tar.gz
+*.mp4
+*.mov
+# macOS
+.DS_Store
+__MACOSX/
+._*
