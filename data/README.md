@@ -1,10 +1,12 @@
 # Data setup
 
-**Current status:** no dataset has been added to this repository or audited. Only this guide is tracked. Downloading or cloning the GitHub repository does not download the data.
+**Current status:** dataset version 2 has been downloaded and extracted locally. The original archive is also available as a private GitHub Release asset. The data has not yet been audited or used for modeling. Cloning the repository does not download release assets.
 
 ## 1. Get the source files
 
-Download the dataset from [Sephora products and skincare reviews on Kaggle](https://www.kaggle.com/datasets/nadyinky/sephora-products-and-skincare-reviews), signing in if required. Extract the archive locally. Keep the original filenames and contents.
+Download `sephora-v2.zip` from the [dataset release](https://github.com/ArunimaAnand/skincare-compatibility/releases/tag/data-sephora-v2), or obtain version 2 from the [original Kaggle source](https://www.kaggle.com/datasets/nadyinky/sephora-products-and-skincare-reviews). Extract it locally. Keep the original filenames and contents.
+
+Source attribution: Nadya (`nadyinky`), *Sephora Products and Skincare Reviews*, version 2, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The archive and extracted CSVs are unchanged. Source, file sizes and SHA-256 hashes are recorded in [the dataset manifest](../docs/dataset_manifest.json).
 
 Place `product_info.csv` and **all** `reviews_*.csv` files directly in `data/raw/` inside your local repository. Avoid an extra nested archive folder. The expected names come from the project plan; confirm the actual files and schema during the audit.
 
@@ -20,11 +22,11 @@ Create these folders if they do not exist after cloning. On Arunima's machine, t
 
 ## 2. Keep team inputs consistent
 
-Edith owns ingestion, cleaning and EDA under the agreed plan. Before analysis, record the source URL, dataset version or download date, exact filenames, sizes and SHA-256 checksums in a small tracked document under `docs/`. This record has not been created because no source files are present yet.
+Edith owns ingestion, cleaning and EDA under the agreed plan. Before analysis, record the source URL, dataset version or download date, exact filenames, sizes and SHA-256 checksums in a small tracked document under `docs/`. The initial record is available in `docs/dataset_manifest.json`; update it deliberately if the team changes versions.
 
-Each teammate should obtain the same source version and compare checksums. Commit the future cleaning and split-generation code plus its seed, cutoff and input-version configuration so the team can reproduce identical row IDs and split manifests. If the team exchanges processed files and manifests through a restricted shared folder, agree on that location separately and respect the dataset's redistribution terms. No shared data location has been configured.
+Each teammate should obtain the same source version and compare checksums. Commit the future cleaning and split-generation code plus its seed, cutoff and input-version configuration so the team can reproduce identical row IDs and split manifests. If the team exchanges processed files and manifests through a restricted shared folder, agree on that location separately and respect the dataset's redistribution terms. The private GitHub dataset release is the shared location for the original archive. Processed outputs and manifests are not available yet.
 
-The current `.gitignore` keeps everything in `data/` except this README out of Git, including raw CSVs, processed tables and manifests. It also excludes Kaggle credentials and local results. Keep these exclusions in place; do not force-add dataset files. The private GitHub repository contains code and documentation, while the data stays local.
+The current `.gitignore` keeps everything in `data/` except this README out of Git, including raw CSVs, processed tables and manifests. It also excludes Kaggle credentials and local results. Keep these exclusions in place; do not force-add dataset files. Git history contains code, documentation and the small dataset manifest. The original data is shared separately as a Release asset and extracted locally.
 
 ## 3. Audit before modeling
 

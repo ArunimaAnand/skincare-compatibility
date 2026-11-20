@@ -1,5 +1,21 @@
 # IMPLEMENTATION PLAN — Condensed, ~2-page handoff
 
+## Implementation sequence
+
+```mermaid
+flowchart LR
+    A["Edith<br/>Audit + cleaned table"] --> B["Arunima + Edith<br/>Review and freeze splits"]
+    B --> C["Hannah<br/>Baseline models"]
+    B --> D["Brianna<br/>Ingredients + evaluation API"]
+    C --> E["Arunima<br/>LightGBM + matched ablations"]
+    D --> E
+    E --> F["Team<br/>Results + notebook + presentation"]
+    classDef default fill:#EEF2F6,stroke:#71849A,color:#243447,stroke-width:1px;
+    linkStyle default stroke:#71849A,stroke-width:1.5px;
+```
+
+*Planned workflow; implementation and evaluation are pending.*
+
 ## A. Scope and success criteria
 
 **Working title:** Beyond Star Ratings: Skin-Type-Aware Skincare Dissatisfaction Prediction.  

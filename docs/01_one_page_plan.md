@@ -1,5 +1,18 @@
 # ONE-PAGE PLAN — Skincare Compatibility (CSE 258, Fall 2026)
 
+## Study at a glance
+
+```mermaid
+flowchart LR
+    A["Review outcome<br/>Recommend or not"] --> B["Compare features<br/>Metadata + skin type + ingredients"]
+    B --> C["Two settings<br/>Known and unseen products"]
+    C --> D["Evidence<br/>Average precision + calibration"]
+    classDef default fill:#EEF2F6,stroke:#71849A,color:#243447,stroke-width:1px;
+    linkStyle default stroke:#71849A,stroke-width:1.5px;
+```
+
+*Planned workflow; implementation and evaluation are pending.*
+
 **Problem.** Product star averages hide customer heterogeneity. Can we predict **non-recommendation** for a skincare product given a reviewer's self-reported skin type and the product's brand, category, price and ingredient list? Can ingredients improve generalization to completely unseen products?
 
 **Primary unit and label.** One *observed review row* (reviewer × product event); `y=1` if `is_recommended=0`, `y=0` if `is_recommended=1`. Do not equate negative review with clinical skin incompatibility. Exclude or explicitly analyze missing labels. Baselines must reflect that most labels may be positive.

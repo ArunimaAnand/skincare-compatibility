@@ -1,5 +1,23 @@
 # FULL TECHNICAL SPECIFICATION — research, data, models, tests, evaluation and delivery
 
+## Evaluation architecture
+
+```mermaid
+flowchart LR
+    A["Clean review table<br/>Stable row_id + explicit labels"] --> B["A · Chronological split<br/>Known-product test subset"]
+    A --> C["B · Product-group split<br/>No product overlap"]
+    B --> D["Fit within protocol A<br/>Train-only transforms"]
+    C --> E["Fit within protocol B<br/>Train-only transforms"]
+    D --> F["Validation selection<br/>Then fixed test evaluation"]
+    E --> G["Validation selection<br/>Then fixed test evaluation"]
+    F --> H["Report A and B separately<br/>AP + calibration + uncertainty"]
+    G --> H
+    classDef default fill:#EEF2F6,stroke:#71849A,color:#243447,stroke-width:1px;
+    linkStyle default stroke:#71849A,stroke-width:1.5px;
+```
+
+*Planned workflow; implementation and evaluation are pending.*
+
 This document expands the short plan; it is a **proposed** implementation, not a claim that the team has completed experiments. Assignment source: `source_materials/CSE258_Assignment_2_2026.pdf`. Last updated 2026-11-19. Follow Gradescope for exact deadlines and the dataset audit for empirical facts.
 
 ## 1. Scientific statement
