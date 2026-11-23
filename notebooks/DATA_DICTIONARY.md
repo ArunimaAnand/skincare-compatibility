@@ -1,7 +1,7 @@
 # Skincare Mismatch — Data Dictionary
 
 Built by `data_cleaning.ipynb` (Edith). Files live in the shared Drive folder `CSE258/data/clean/`.
-Rows: 909,541 reviews · 2,261 products · 2,054 product families.
+Rows: 909,541 reviews · 2,261 products · 2,044 product families.
 
 ## Rules for every model
 1. **Target:** `y_negative = 1` if the reviewer did not recommend the product (`is_recommended == 0`).
