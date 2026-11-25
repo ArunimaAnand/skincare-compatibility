@@ -50,7 +50,8 @@ def _core_metrics(y_true, y_prob):
     }
 
 
-def evaluate(y_true, y_prob, groups=None, model_name="model", protocol="", split="test"):
+def evaluate(y_true, y_prob, groups=None, model_name="model", protocol="", split="test",
+             row_ids=None, save_to=None):
     """
     Score one model's predictions.
 
@@ -60,6 +61,8 @@ def evaluate(y_true, y_prob, groups=None, model_name="model", protocol="", split
     y_prob : array-like of predicted probabilities that y_true = 1
     groups : optional array-like (e.g. skin_type) for per-group results
     model_name, protocol, split : labels stored in the output for the results table
+    row_ids : review IDs in the same order as labels, required when saving predictions
+    save_to : optional CSV path for the row-level predictions
 
     Returns
     -------
@@ -97,7 +100,50 @@ def evaluate(y_true, y_prob, groups=None, model_name="model", protocol="", split
                               .sort_values("n", ascending=False)
                               .reset_index(drop=True))
 
+    if save_to is not None:
+        if row_ids is None:
+            raise ValueError("row_ids are required when saving predictions")
+        ids = pd.Index(row_ids)
+        if len(ids) != len(y_true) or ids.hasnans or not ids.is_unique:
+            raise ValueError("row_ids must be unique, nonmissing, and match the labels")
+        preds = pd.DataFrame({"row_id": ids, "y_true": y_true, "y_prob": y_prob,
+                              "model": model_name, "protocol": protocol, "split": split})
+        if groups is not None:
+            preds["skin_type"] = groups
+        preds.to_csv(save_to, index=False)
+
     return result
+
+
+def load_predictions(pattern):
+    """Load row-aligned prediction CSVs and reject duplicate or mismatched rows."""
+    import glob
+
+    files = sorted(glob.glob(pattern))
+    if not files:
+        raise FileNotFoundError(f"No files match {pattern}")
+    preds = {}
+    reference = None
+    for path in files:
+        df = pd.read_csv(path)
+        if df.empty or not {"row_id", "y_true", "y_prob", "model"} <= set(df):
+            raise ValueError(f"Invalid prediction file: {path}")
+        if df["row_id"].isna().any() or not df["row_id"].is_unique:
+            raise ValueError(f"Duplicate or missing row_id: {path}")
+        prob = df["y_prob"].to_numpy(dtype=float)
+        if not np.isfinite(prob).all() or (prob < 0).any() or (prob > 1).any():
+            raise ValueError(f"Invalid probabilities: {path}")
+        if df["y_true"].isna().any() or not df["y_true"].isin([0, 1]).all():
+            raise ValueError(f"Invalid labels: {path}")
+        model = df["model"].iloc[0]
+        if not df["model"].eq(model).all() or model in preds:
+            raise ValueError(f"Missing or repeated model name: {path}")
+        aligned = df.set_index("row_id")["y_true"].sort_index()
+        if reference is not None and not aligned.equals(reference):
+            raise ValueError(f"Different row IDs or labels: {path}")
+        reference = aligned
+        preds[model] = df
+    return preds
 
 
 def results_table(results):
