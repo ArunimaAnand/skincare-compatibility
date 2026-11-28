@@ -6,7 +6,7 @@ import lightgbm as lgb
 import numpy as np
 
 from src.evaluation import evaluate
-from src.arunima_data import Design
+from src.modeling_data import Design
 
 
 PARAMS = [

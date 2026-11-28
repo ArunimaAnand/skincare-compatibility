@@ -2,9 +2,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.arunima_data import COUNTS, FLAGS, HISTORY, SKIN_CLAIMS, Design, assemble
-from src.arunima_experiments import align_predictions, family_bootstrap, prediction_frame
-from src.arunima_lightgbm import make_model
+from src.modeling_data import COUNTS, FLAGS, HISTORY, SKIN_CLAIMS, Design, assemble
+from src.modeling_experiments import align_predictions, family_bootstrap, prediction_frame
+from src.advanced_modeling import make_model
 
 
 def sample(protocol="A"):

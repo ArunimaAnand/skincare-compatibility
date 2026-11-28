@@ -9,15 +9,18 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
-from src.arunima_data import load_split
-from src.arunima_experiments import FEATURE_SETS, align_predictions, family_bootstrap
+from src.modeling_data import load_split
+from src.modeling_experiments import FEATURE_SETS, align_predictions, family_bootstrap
 from src.evaluation import evaluate
 from src.evaluation_plots import plot_calibration, plot_pr_auc_by_skin_type
 
 
-def make_report(base, runs, repeats=300):
+def make_report(base, runs, repeats=300, output=None):
     runs = Path(runs)
-    figure_dir = runs / "figures"
+    output = Path(output) if output else runs / "comparison_report"
+    if output.exists():
+        raise FileExistsError(f"Use a new output directory: {output}")
+    figure_dir = output / "figures"
     figure_dir.mkdir(parents=True, exist_ok=True)
     metric_rows, comparisons = [], []
     for protocol in ("A", "B"):
@@ -33,10 +36,20 @@ def make_report(base, runs, repeats=300):
             align_predictions(truth, pred)
             predictions[name] = pred
         baseline = "M1_hist" if protocol == "A" else "LR_base"
-        baseline_path = Path(base) / "results" / f"pred_{baseline}_{protocol}.csv"
-        pred = pd.read_csv(baseline_path)
-        align_predictions(truth, pred)
-        predictions[baseline] = pred
+        baseline_names = ["M0_global", "M1_hist", "LR_base", "LR_ingr"]
+        if protocol == "A":
+            baseline_names += ["MF_author", "MF_skin"]
+        for name in baseline_names:
+            path = Path(base) / "results" / f"pred_{name}_{protocol}.csv"
+            if not path.exists():
+                if name == baseline:
+                    raise FileNotFoundError(path)
+                continue
+            pred = pd.read_csv(path)
+            if not pred["model"].eq(name).all() or not pred["protocol"].eq(protocol).all() or not pred["split"].eq("test").all():
+                raise ValueError(f"Prediction metadata mismatch: {path}")
+            align_predictions(truth, pred)
+            predictions[name] = pred
 
         scored = {}
         for name, pred in predictions.items():
@@ -77,8 +90,8 @@ def make_report(base, runs, repeats=300):
 
     metrics = pd.DataFrame(metric_rows)
     deltas = pd.DataFrame(comparisons)
-    metrics.to_csv(runs / "arunima_test_metrics.csv", index=False)
-    deltas.to_csv(runs / "arunima_cluster_bootstrap.csv", index=False)
+    metrics.to_csv(output / "comparison_metrics.csv", index=False)
+    deltas.to_csv(output / "comparison_cluster_bootstrap.csv", index=False)
     return metrics, deltas
 
 
