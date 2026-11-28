@@ -36,3 +36,27 @@ Validation selects PSI for A (test AP 0.2484) and PS for B (0.2103). Improvement
 MF_author and MF_skin apply to A only. Their reported AP values are 0.2269 and 0.2444, respectively. Prediction artifacts are still required to verify these scores and calculate paired MF uncertainty. No MF implementation is duplicated here. Existing baseline replay differences remain unresolved; saved baseline predictions are retained.
 
 A historical features are random out-of-fold rather than strictly past-only. Catalog metadata are snapshots. Review rows repeat product information; cluster uncertainty is essential. Skin-group intervals use 100 bootstrap repetitions and are descriptive. No clinical, causal or significant-superiority claim is made.
+
+## Exploratory model-family study (local, awaiting review)
+
+`modeling_study.py` compares CatBoost P+S with eight fixed LightGBM configurations on both protocols. Two additional CatBoost settings are depth/L2 (4,10) and (6,30). All use seed 42, learning rate 0.05 and a 200-tree ceiling. Tree counts are selected by sklearn average precision over staged predictions (CatBoost every 20 trees; LightGBM every five). This keeps the definition of AP consistent across libraries. It is a limited-budget study, not exhaustive optimization; the unequal tree-count resolution is disclosed.
+
+Two inner folds use whole product families in B and expanding time cutoffs in A, with equal timestamps kept together. Each candidate also receives the original external validation rows. Inner chronological folds can include products newly appearing within training; the external A validation remains the original known-product subset. All preprocessing is fit within each training partition. CatBoost uses the same P+S values as LightGBM with native categorical inputs. Product/reviewer identifiers are excluded.
+
+A second eight-setting PSH sensitivity analysis uses full A training/validation only. Edith's supplied historical training encodings were built over the original training partition; reusing them within smaller folds would permit inner-fold label leakage. No inner-fold evidence is claimed for PSH. The existing five-tree diagnostic remains preserved.
+
+Commands from the repository root (set BASE to the artifact folder):
+
+```sh
+python -m src.modeling_study --base "$BASE" --output "$BASE/development_study_v1"
+python -m src.modeling_study_report --base "$BASE" --output "$BASE/development_study_v1"
+python -m pytest -q tests/test_modeling_study.py
+```
+
+The study refuses to overwrite an existing output directory. It writes the fixed plan before fitting, row-ID prediction CSVs for every fold and external validation candidate, and progressive metrics. Reporting loads protocols independently. Comparison intervals resample products for A and families for B, with 100 repetitions. They are exploratory and do not correct for candidate selection. Full subgroup counts and AP/Brier diagnostics accompany top-10% metrics.
+
+Hannah's validation baseline summary is reported separately; her MF validation AP values (0.2541 author, 0.2609 skin) come from the executed small-grid notebook, not reproduced prediction files. Missing timing and MF ROC/Brier fields remain missing. No teammate implementation is copied. There is no new test evaluation or test-based tuning. Raw ingredient/SVD extensions are deferred to keep the study focused.
+
+CatBoost reference: https://catboost.ai/docs/en/concepts/loss-functions-classification (native PRAUC is not assumed identical to sklearn AP).
+
+Study outcome (validation only): CatBoost PS reaches AP 0.2677 on A and 0.2107 on B; tuned LightGBM PS reaches 0.2566 on A and 0.2137 on B. Original PS reaches 0.2649 on A and 0.2168 on B. Original PSI remains best overall on A at 0.2707. The best tuned A PSH is 0.2638 versus original PSH 0.2630; it still selects five trees. These comparisons do not establish a new best overall model or justify replacing the frozen test results. All 68 planned development fits completed. No additional ingredient or SVD study was added.
