@@ -19,6 +19,15 @@ COUNTS = ["n_cat", "n_cat_skin", "n_brand", "n_prod", "n_prod_skin"]
 EXPECTED = {"A": {"train": 636462, "val": 83461, "test": 65890},
             "B": {"train": 644186, "val": 127641, "test": 137714}}
 INGREDIENT_COLUMNS = {"A": 483, "B": 504}
+HISTORY_MODES = ("original", "consistent")
+
+# Same smoothing strength and hierarchy as Edith's features_A/B (data_cleaning.ipynb, Step 5b)
+HISTORY_K = 20
+HISTORY_LEVELS = [("cat", ["secondary_category"], "global"),
+                  ("cat_skin", ["secondary_category", "skin_type_clean"], "cat"),
+                  ("brand", ["brand_id"], "cat"),
+                  ("prod", ["product_id"], "cat"),
+                  ("prod_skin", ["product_id", "skin_type_clean"], "cat_skin")]
 
 
 @dataclass
@@ -31,6 +40,75 @@ class SplitData:
     ingredients: pd.DataFrame | None
     metadata_categories: list[str]
     metadata_numeric: list[str]
+    history_mode: str = "original"
+    use_history_counts: bool = True
+
+
+def past_only_history(train, days, k=HISTORY_K):
+    """Rebuild Split A training-row history from reviews on strictly earlier days.
+
+    Edith's features give validation/test rows rates from all (earlier) training reviews,
+    but training rows get random out-of-fold rates that include later reviews of the same
+    product. That makes history look stronger in training than it is at prediction time.
+    Here each training row only sees labels from earlier days, which matches how
+    validation/test rows are built. Same-day reviews are excluded. Only train rows change.
+    """
+    df = train[["row_id", "y_negative", "secondary_category", "skin_type_clean",
+                "brand_id", "product_id"]].copy()
+    df["day"] = df["row_id"].map(days)
+    if df["day"].isna().any():
+        raise ValueError("missing review date for a training row")
+    df["y_negative"] = df["y_negative"].astype(float)
+
+    def prior(keys):
+        # labels and counts from earlier days only, per group
+        g = df.groupby(keys + ["day"], sort=True)["y_negative"].agg(neg="sum", n="size").reset_index()
+        if keys:
+            g["neg_prior"] = g.groupby(keys)["neg"].cumsum() - g["neg"]
+            g["n_prior"] = g.groupby(keys)["n"].cumsum() - g["n"]
+        else:
+            g["neg_prior"] = g["neg"].cumsum() - g["neg"]
+            g["n_prior"] = g["n"].cumsum() - g["n"]
+        m = df[keys + ["day"]].merge(g[keys + ["day", "neg_prior", "n_prior"]],
+                                     on=keys + ["day"], how="left", validate="many_to_one")
+        return m["neg_prior"].to_numpy(float), m["n_prior"].to_numpy(float)
+
+    out = pd.DataFrame({"row_id": df["row_id"].to_numpy()})
+    neg, n = prior([])
+    # The first training day has no earlier reviews, so it falls back to one constant: the
+    # overall training rate. Only first-day rows (a few hundred of ~636k) get this value.
+    # Every later row uses strictly earlier labels only.
+    out["hist_global"] = np.where(n > 0, neg / np.maximum(n, 1), df["y_negative"].mean())
+    for name, keys, parent in HISTORY_LEVELS:
+        neg, n = prior(keys)
+        out[f"hist_{name}"] = (neg + k * out[f"hist_{parent}"].to_numpy()) / (n + k)
+        out[f"n_{name}"] = n.astype(int)
+    rebuilt = train.drop(columns=HISTORY + COUNTS).reset_index(drop=True)
+    return rebuilt.merge(out, on="row_id", how="left", validate="one_to_one")[train.columns]
+
+
+def apply_history_mode(data, mode, days=None):
+    """original: Edith's features unchanged.
+    consistent: build history the same way for training and evaluation rows.
+      Split A: training rows use past-only history (needs review dates).
+      Split B: drop the n_* count columns. Training rows' counts come from 4/5 of the
+      training data (family folds), evaluation rows' from all of it, so their scales differ."""
+    if mode not in HISTORY_MODES:
+        raise ValueError(f"history_mode must be one of {HISTORY_MODES}")
+    data.history_mode = mode
+    if mode == "original":
+        return data
+    if data.protocol == "A":
+        if days is None:
+            raise ValueError("Split A consistent history needs review dates")
+        last_train_day = data.train["row_id"].map(days).max()
+        for part in (data.val, data.test):
+            if part is not None and len(part) and part["row_id"].map(days).min() <= last_train_day:
+                raise ValueError("Split A evaluation rows must come after all training rows")
+        data.train = past_only_history(data.train, days)
+    else:
+        data.use_history_counts = False
+    return data
 
 
 def _unique_key(df, key, name):
@@ -129,8 +207,20 @@ def assemble(reviews, products, split, history, protocol, ingredients=None,
                      products, ingredients, cats, nums)
 
 
-def load_split(base, protocol, with_ingredients=False, check_counts=True):
-    """Read only the necessary columns from CSE258/data/clean and CSE258/results."""
+def load_split(base, protocol, with_ingredients=False, check_counts=True,
+               history_mode="original"):
+    """Read only the necessary columns from CSE258/data/clean and CSE258/results.
+    history_mode: "original" (Edith's features as saved) or "consistent" (see apply_history_mode)."""
+    data = _load_split(base, protocol, with_ingredients, check_counts)
+    days = None
+    if history_mode == "consistent" and protocol == "A":
+        days = pd.read_parquet(Path(base) / "data" / "clean" / "reviews_clean.parquet",
+                               columns=["row_id", "submission_time"]
+                               ).set_index("row_id")["submission_time"].dt.normalize()
+    return apply_history_mode(data, history_mode, days)
+
+
+def _load_split(base, protocol, with_ingredients=False, check_counts=True):
     base = Path(base)
     clean = base / "data" / "clean"
     reviews = pd.read_parquet(clean / "reviews_clean.parquet",
@@ -159,8 +249,9 @@ class Design:
         self.nums = data.metadata_numeric.copy()
         if "S" in features:
             self.nums += ["skin_claim_match", "skin_claim_mismatch"]
+        self.counts = COUNTS if getattr(data, "use_history_counts", True) else []
         if "H" in features:
-            self.nums += HISTORY + ["log1p_" + c for c in COUNTS]
+            self.nums += HISTORY + ["log1p_" + c for c in self.counts]
 
     def _values(self, df):
         num = df[self.data.metadata_numeric].astype(float).copy()
@@ -176,7 +267,7 @@ class Design:
                                            (match == 0)).astype(float)
         if "H" in self.features:
             num[HISTORY] = df[HISTORY].astype(float)
-            for c in COUNTS:
+            for c in self.counts:
                 num["log1p_" + c] = np.log1p(df[c].astype(float))
         cat = df[self.cats].fillna("unknown").astype(str)
         return cat, num[self.nums]
