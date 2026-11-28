@@ -60,3 +60,16 @@ Hannah's validation baseline summary is reported separately; her MF validation A
 CatBoost reference: https://catboost.ai/docs/en/concepts/loss-functions-classification (native PRAUC is not assumed identical to sklearn AP).
 
 Study outcome (validation only): CatBoost PS reaches AP 0.2677 on A and 0.2107 on B; tuned LightGBM PS reaches 0.2566 on A and 0.2137 on B. Original PS reaches 0.2649 on A and 0.2168 on B. Original PSI remains best overall on A at 0.2707. The best tuned A PSH is 0.2638 versus original PSH 0.2630; it still selects five trees. These comparisons do not establish a new best overall model or justify replacing the frozen test results. All 68 planned development fits completed. No additional ingredient or SVD study was added.
+
+## Consistent history features (update)
+
+Edith's saved history gives evaluation rows rates from earlier training reviews. Training rows get out-of-fold rates that, on Split A, also include later reviews and, on both splits, use smaller counts. `--history-mode consistent` rebuilds Split A training-row history from strictly earlier days and drops the `n_*` counts for Split B. Runs are saved as `*_v2` in `validation_v2/` and `candidate_final_v2/`; original frozen results are unchanged.
+
+```
+python -m src.modeling_experiments --base "$CSE258_BASE" --protocol A --features PSH PSHI --stage validation --history-mode consistent --output "$CSE258_BASE/validation_v2"
+python -m src.modeling_experiments --base "$CSE258_BASE" --protocol A --features PSH PSHI --stage final --history-mode consistent --choices "$CSE258_BASE/validation_v2" --output "$CSE258_BASE/candidate_final_v2"
+python -m src.history_fix_report --base "$CSE258_BASE"
+```
+(repeat the first two for `--protocol B`)
+
+Test AP, scored once: Split A fixed PSH **0.2748**, significantly above M1_hist (+0.027) and the previous best LightGBM PSI (+0.026). Split B fixed PSH is 0.2025, not significantly different from PS (0.2103) or LR_base. Headline models: A `LGBM_PSH_v2`, B `LGBM_PS`.
