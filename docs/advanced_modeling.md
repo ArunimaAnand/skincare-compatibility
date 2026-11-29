@@ -9,9 +9,9 @@ History features are smoothed past dissatisfaction rates (`hist_*`) and the numb
 - **Split A:** validation/test rows use rates from training reviews, all earlier in time. Each training row uses only reviews from strictly earlier days. Edith's saved training-row values are random out-of-fold rates that include later reviews of the same product, so they are rebuilt. Validation/test values are unchanged.
 - **Split B:** training-row rates come from family folds (4/5 of the training data), evaluation rows from all of it, so `n_*` counts differ in scale. Counts are not used on Split B; rates are kept.
 
-**Reviewer history (U):** each review gets the reviewer's smoothed past non-recommend rate (`rev_rate`, smoothing 5 reviews toward the training rate) and number of training reviews (`rev_n`), from `author_id` (`reviewer_history` in `modeling_data.py`). Validation/test rows use all of the reviewer's training reviews. Training rows use only the reviewer's reviews from strictly earlier days on Split A, and only reviews in other product-family folds on Split B (count not used). Split B ignores time by design: for test reviews whose reviewer appears in training (61.5%), 47% of that reviewer's training reviews were written later. Split B reviewer results therefore mean "known reviewer, new product", not a strictly forward-in-time deployment.
+**Reviewer history (U):** each review gets the reviewer's smoothed past non-recommend rate (`rev_rate`, smoothing 5 reviews toward the training rate) and number of earlier training reviews (`rev_n`), from `author_id` (`reviewer_history` in `modeling_data.py`). Every row, on both splits, uses only the reviewer's training reviews from strictly earlier days. Split B training rows also exclude their own product family, because evaluation families never appear in training.
 
-`tests/test_history_features.py` checks that training rows never read their own or later labels, that Split B drops the counts, that Split A evaluation rows come after training, and that reviewer history never reads a training row's own label.
+`tests/test_history_features.py` checks that training rows never read their own or later labels, that Split B drops the counts, that Split A evaluation rows come after training, and that reviewer history never uses a label from the same or a later day (including a randomized flip test). On the real data, flipping every label dated on/after a cutoff leaves all earlier rows' reviewer features unchanged, and a model trained on shuffled labels scores the base rate on validation.
 
 ## Run the review notebook
 
@@ -63,18 +63,19 @@ Test AP (base rates 0.187 on A, 0.154 on B):
 | LGBM_PSH | 0.2748 | 0.2025 |
 | LGBM_PSHI | 0.2699 | 0.1939 |
 | LGBM_PSI | 0.2484 | 0.2014 |
-| LGBM_PSU | 0.2805 | 0.2834 |
-| **LGBM_PSHU** (validation-selected on both splits) | **0.2966** | **0.2860** |
+| LGBM_PSU | 0.2805 | **0.2403** (validation-selected on B) |
+| LGBM_PSHU | **0.2966** (validation-selected on A) | 0.2413 |
 | M1_hist (Hannah) | 0.2478 | n/a |
 | LR_base (Hannah) | 0.2409 | 0.2021 |
 
 - **Split A:** PSHU (ROC-AUC 0.651) is significantly better than PSH (+0.022, 95% CI [+0.016, +0.029]), M1_hist (+0.049, [+0.039, +0.058]) and LR_base (+0.056, [+0.040, +0.071]). Top-10% precision is 35.9% (lift 1.91). Product history (PSH − PS = +0.032) and reviewer history (PSU − PS = +0.038) each help significantly. Adding ingredients to PSH lowers AP slightly (−0.005). Skin type adds a small significant gain over metadata (+0.004).
-- **Split B:** PSHU (ROC-AUC 0.680) is significantly better than PSH (+0.083, [+0.063, +0.110]) and LR_base (+0.084, [+0.065, +0.112]); top-10% lift 2.31. Subject to the time caveat above. Without reviewer history, no feature addition is significant on B.
+- **Split B:** PSU (ROC-AUC 0.627) is significantly better than PS (+0.030, [+0.017, +0.050]) and LR_base (+0.038, [+0.023, +0.060]); top-10% lift 1.98. Without reviewer history, no feature addition is significant on B.
+- **Reviewer gain:** comes entirely from returning reviewers (about a third of test reviews), where AP rises by about +0.09 (A) and +0.08 (B); first-time reviewers score about the same as without it.
 - **Interpretation:** the reviewer's own tendency and the product's track record drive dissatisfaction; skin-type match and ingredients add little.
 - **Learning curves:** Split A PSH and PSHI keep improving on validation until 131 and 86 trees.
 - Ingredient similarity reaches validation AP 0.1988; no test evaluation was run.
 
-MF_author and MF_skin apply to A only. Their reported AP values are 0.2269 and 0.2444. LR_base uses Edith's saved history features; a like-for-like comparison needs it refit with the history construction above. Catalog metadata are snapshots. Review rows repeat product information, so intervals resample products (A) or families (B). No clinical or causal claim is made.
+MF_author and MF_skin apply to A only. Their reported AP values are 0.2269 and 0.2444. LR_base uses Edith's saved history features; a like-for-like comparison needs it refit with the history construction above. Split B holds out families regardless of time, so its product/brand/category history rates can include later training reviews (reviewer history cannot). Catalog metadata are snapshots. Review rows repeat product information, so intervals resample products (A) or families (B). No clinical or causal claim is made.
 
 ## Exploratory model-family study
 

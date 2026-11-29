@@ -74,39 +74,82 @@ def test_split_a_rejects_evaluation_rows_before_training():
 
 def reviewer_data(protocol):
     from types import SimpleNamespace
+    # a, b day 1; c, e day 2; d day 3 (see days()). Families: a and c share f0.
     train = pd.DataFrame({"row_id": ["a", "b", "c", "d", "e"],
-                          "product_family_id": ["f0", "f1", "f2", "f3", "f4"],
+                          "product_family_id": ["f0", "f1", "f0", "f3", "f4"],
                           "y_negative": [1, 0, 1, 0, 1]})
-    val = pd.DataFrame({"row_id": ["v"], "product_family_id": ["f9"], "y_negative": [0]})
-    return SimpleNamespace(protocol=protocol, train=train, val=val, test=None,
-                           use_reviewer_count=True)
+    val = pd.DataFrame({"row_id": ["v", "w"], "product_family_id": ["f9", "f9"], "y_negative": [0, 1]})
+    return SimpleNamespace(protocol=protocol, train=train, val=val, test=None)
 
 
-AUTHORS = pd.Series(["u1", "u1", "u1", "u2", "u1", "u1"], index=list("abcdev"))
+AUTHORS = pd.Series(["u1", "u1", "u1", "u2", "u1", "u1", "u1"], index=list("abcdevw"))
+
+
+def all_days():
+    d = days()
+    return pd.concat([d, pd.Series(pd.to_datetime(["2020-01-02", "2020-01-09"]), index=["v", "w"])])
+
+
+def implied_negatives(frame, prior):
+    from src.modeling_data import REVIEWER_K
+    return frame["rev_rate"] * (frame["rev_n"] + REVIEWER_K) - REVIEWER_K * prior
 
 
 def test_reviewer_history_split_a_uses_only_earlier_days():
     from src.modeling_data import REVIEWER_K, reviewer_history
-    d = days()                                 # a, b on day 1; c, e on day 2; d on day 3
-    out = reviewer_history(reviewer_data("A"), AUTHORS, d).train.set_index("row_id")
+    out = reviewer_history(reviewer_data("A"), AUTHORS, all_days()).train.set_index("row_id")
     prior = 3 / 5
     assert out.loc["a", "rev_n"] == 0 and out.loc["b", "rev_n"] == 0
-    # c and e (u1, day 2) see a and b only: one negative out of two
-    assert out.loc["c", "rev_n"] == 2
+    # c and e (u1, day 2) see a and b only: one negative out of two, never each other
+    assert out.loc["c", "rev_n"] == 2 and out.loc["e", "rev_n"] == 2
     assert out.loc["c", "rev_rate"] == pytest.approx((1 + REVIEWER_K * prior) / (2 + REVIEWER_K))
-    assert out.loc["d", "rev_n"] == 0          # u2 has no earlier review
-    flipped = reviewer_data("A")
-    flipped.train.loc[flipped.train.row_id == "e", "y_negative"] = 0
-    again = reviewer_history(flipped, AUTHORS, d).train.set_index("row_id")
-    assert again.loc["c", "rev_n"] == out.loc["c", "rev_n"]   # same-day label is never read
+    assert out.loc["d", "rev_n"] == 0
 
 
-def test_reviewer_history_split_b_excludes_own_family_and_count():
+def test_reviewer_history_split_b_excludes_own_family_and_later_days():
     from src.modeling_data import reviewer_history
-    data = reviewer_history(reviewer_data("B"), AUTHORS)
-    out = data.train.set_index("row_id")
-    # each family is its own fold here, so a u1 row sees the other three u1 reviews
-    assert out.loc["a", "rev_n"] == 3 and out.loc["d", "rev_n"] == 0
-    assert not data.use_reviewer_count
-    # evaluation rows use every training review of the reviewer
-    assert data.val.loc[0, "rev_n"] == 4
+    out = reviewer_history(reviewer_data("B"), AUTHORS, all_days()).train.set_index("row_id")
+    # c (family f0, day 2) sees b only: a is in its own family, e is the same day
+    assert out.loc["c", "rev_n"] == 1
+    assert implied_negatives(out.loc[["c"]], 3 / 5).iloc[0] == pytest.approx(0)
+    assert out.loc["e", "rev_n"] == 2          # a and b, both earlier, other families
+
+
+def test_evaluation_rows_only_see_earlier_training_reviews():
+    from src.modeling_data import reviewer_history
+    for protocol in "AB":
+        val = reviewer_history(reviewer_data(protocol), AUTHORS, all_days()).val.set_index("row_id")
+        assert val.loc["v", "rev_n"] == 2      # day 2: sees a, b (day 1), not c, e (same day)
+        assert val.loc["w", "rev_n"] == 4      # day 9: sees all four u1 training reviews
+
+
+def test_reviewer_history_ignores_labels_from_the_same_or_later_days():
+    """Flip every label dated on/after a cutoff: features of rows before the cutoff must not move."""
+    from types import SimpleNamespace
+    from src.modeling_data import reviewer_history
+    rng = np.random.default_rng(0)
+    n = 400
+    ids = [f"r{i}" for i in range(n)]
+    d = pd.Series(pd.to_datetime("2020-01-01") + pd.to_timedelta(rng.integers(0, 30, n), unit="D"), index=ids)
+    authors = pd.Series(rng.integers(0, 25, n).astype(str), index=ids)
+    y = rng.integers(0, 2, n)
+    frame = pd.DataFrame({"row_id": ids, "product_family_id": rng.integers(0, 40, n).astype(str),
+                          "y_negative": y})
+    cutoff = pd.Timestamp("2020-01-15")
+    for protocol in "AB":
+        def build(labels):
+            f = frame.assign(y_negative=labels)
+            return reviewer_history(SimpleNamespace(protocol=protocol, train=f.iloc[:300].reset_index(drop=True),
+                                                    val=f.iloc[300:].reset_index(drop=True), test=None),
+                                    authors, d)
+        later = d.loc[frame.row_id].to_numpy() >= cutoff.to_datetime64()
+        base = build(y)
+        flipped = build(np.where(later, 1 - y, y))
+        for part, prior_b, prior_f in (("train", y[:300].mean(), np.where(later, 1 - y, y)[:300].mean()),
+                                       ("val", y[:300].mean(), np.where(later, 1 - y, y)[:300].mean())):
+            b, f = getattr(base, part), getattr(flipped, part)
+            early = b["row_id"].map(d) < cutoff
+            assert early.sum() > 20
+            pd.testing.assert_series_equal(b.loc[early, "rev_n"], f.loc[early, "rev_n"])
+            np.testing.assert_allclose(implied_negatives(b[early], prior_b),
+                                       implied_negatives(f[early], prior_f), atol=1e-9)

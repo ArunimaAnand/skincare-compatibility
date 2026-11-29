@@ -22,7 +22,7 @@ PAIRS = {"A": [("LGBM_PS", "LGBM_P"), ("LGBM_PSH", "LGBM_PS"), ("LGBM_PSU", "LGB
                ("LGBM_PSHU", "M1_hist"), ("LGBM_PSHU", "LR_base")],
          "B": [("LGBM_PS", "LGBM_P"), ("LGBM_PSH", "LGBM_PS"), ("LGBM_PSU", "LGBM_PS"),
                ("LGBM_PSHU", "LGBM_PSH"), ("LGBM_PSHI", "LGBM_PSH"), ("LGBM_PSI", "LGBM_PS"),
-               ("LGBM_PSHU", "LR_base")]}
+               ("LGBM_PSU", "LR_base"), ("LGBM_PSHU", "LR_base")]}
 
 
 def make_report(base, runs, repeats=300, output=None, choices=None):

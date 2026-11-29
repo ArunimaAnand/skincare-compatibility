@@ -7,7 +7,6 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 from sklearn.impute import SimpleImputer
-from sklearn.model_selection import GroupKFold
 from sklearn.preprocessing import OneHotEncoder
 
 
@@ -44,7 +43,6 @@ class SplitData:
     metadata_categories: list[str]
     metadata_numeric: list[str]
     use_history_counts: bool = True
-    use_reviewer_count: bool = True
 
 
 def past_only_history(train, days, k=HISTORY_K):
@@ -109,51 +107,56 @@ def make_history_consistent(data, days=None):
     return data
 
 
-def reviewer_history(data, authors, days=None, k=REVIEWER_K):
+def reviewer_history(data, authors, days, k=REVIEWER_K):
     """Add each reviewer's smoothed past non-recommend rate (rev_rate) and review count (rev_n).
 
-    Evaluation rows use all of the reviewer's training reviews. Training rows are built the same
-    way as the history features, so they never see their own label:
-      Split A: only the reviewer's reviews from strictly earlier days.
-      Split B: only the reviewer's reviews in other product-family folds (5 folds); the count
-      is not used because its scale differs from evaluation rows.
-    Reviewers with no usable reviews get the training rate."""
+    Rule: a row may only use the reviewer's TRAINING reviews from strictly earlier days, which
+    is what would be known when the review is written. The same rule applies to training,
+    validation and test rows, on both splits, so the features have the same meaning everywhere.
+    Split B also excludes the row's own product family for training rows, because evaluation
+    families never appear in training. Reviewers with no earlier reviews get the training rate
+    (one constant for every such row)."""
     train = data.train
     author = train["row_id"].map(authors)
-    if author.isna().any():
-        raise ValueError("missing reviewer for a training row")
+    day = train["row_id"].map(days)
+    if author.isna().any() or day.isna().any():
+        raise ValueError("missing reviewer or date for a training row")
     y = train["y_negative"].to_numpy(dtype=float)
     prior = y.mean()
-    if data.protocol == "A":
-        if days is None:
-            raise ValueError("Split A reviewer history needs review dates")
-        frame = pd.DataFrame({"author": author.to_numpy(), "day": train["row_id"].map(days).to_numpy(), "y": y})
-        g = frame.groupby(["author", "day"], sort=True)["y"].agg(neg="sum", n="size").reset_index()
-        g["neg_prior"] = g.groupby("author")["neg"].cumsum() - g["neg"]
-        g["n_prior"] = g.groupby("author")["n"].cumsum() - g["n"]
-        m = frame.merge(g, on=["author", "day"], how="left", validate="many_to_one")
-        neg, n = m["neg_prior"].to_numpy(float), m["n_prior"].to_numpy(float)
-    else:
-        neg, n = np.zeros(len(train)), np.zeros(len(train))
-        folds = GroupKFold(n_splits=5).split(train, groups=train["product_family_id"])
-        for fit_idx, score_idx in folds:
-            stats = pd.DataFrame({"author": author.iloc[fit_idx].to_numpy(), "y": y[fit_idx]}
-                                 ).groupby("author")["y"].agg(["sum", "size"])
-            a = author.iloc[score_idx]
-            neg[score_idx] = a.map(stats["sum"]).fillna(0).to_numpy()
-            n[score_idx] = a.map(stats["size"]).fillna(0).to_numpy()
-        data.use_reviewer_count = False
+    frame = pd.DataFrame({"author": author.to_numpy(), "day": day.to_numpy(), "y": y})
+
+    def earlier(keys):
+        g = frame.groupby(keys + ["day"], sort=True)["y"].agg(neg="sum", n="size").reset_index()
+        g["neg_prior"] = g.groupby(keys)["neg"].cumsum() - g["neg"]
+        g["n_prior"] = g.groupby(keys)["n"].cumsum() - g["n"]
+        m = frame.merge(g, on=keys + ["day"], how="left", validate="many_to_one")
+        return m["neg_prior"].to_numpy(float), m["n_prior"].to_numpy(float)
+
+    neg, n = earlier(["author"])
+    if data.protocol == "B":
+        frame["family"] = train["product_family_id"].to_numpy()
+        same_neg, same_n = earlier(["author", "family"])
+        neg, n = neg - same_neg, n - same_n
     data.train = train.assign(rev_rate=(neg + k * prior) / (n + k), rev_n=n)
-    totals = pd.DataFrame({"author": author.to_numpy(), "y": y}).groupby("author")["y"].agg(["sum", "size"])
+
+    # Running totals at the end of each training day, per reviewer
+    daily = frame.groupby(["author", "day"], sort=True)["y"].agg(neg="sum", n="size").reset_index()
+    daily["cum_neg"] = daily.groupby("author")["neg"].cumsum()
+    daily["cum_n"] = daily.groupby("author")["n"].cumsum()
+    daily = daily.sort_values("day")
     for part in ("val", "test"):
-        frame = getattr(data, part)
-        if frame is None or not len(frame):
+        rows = getattr(data, part)
+        if rows is None or not len(rows):
             continue
-        a = frame["row_id"].map(authors)
-        if a.isna().any():
-            raise ValueError(f"missing reviewer for a {part} row")
-        s, c = a.map(totals["sum"]).fillna(0).to_numpy(), a.map(totals["size"]).fillna(0).to_numpy()
-        setattr(data, part, frame.assign(rev_rate=(s + k * prior) / (c + k), rev_n=c))
+        e = pd.DataFrame({"pos": np.arange(len(rows)), "author": rows["row_id"].map(authors).to_numpy(),
+                          "day": rows["row_id"].map(days).to_numpy()})
+        if e[["author", "day"]].isna().any().any():
+            raise ValueError(f"missing reviewer or date for a {part} row")
+        # last training day strictly before the review's day
+        m = pd.merge_asof(e.sort_values("day"), daily[["author", "day", "cum_neg", "cum_n"]],
+                          on="day", by="author", allow_exact_matches=False).sort_values("pos")
+        s, c = m["cum_neg"].fillna(0).to_numpy(), m["cum_n"].fillna(0).to_numpy()
+        setattr(data, part, rows.assign(rev_rate=(s + k * prior) / (c + k), rev_n=c))
     return data
 
 
@@ -259,8 +262,8 @@ def load_split(base, protocol, with_ingredients=False, check_counts=True):
     data = _load_split(base, protocol, with_ingredients, check_counts)
     reviews = pd.read_parquet(Path(base) / "data" / "clean" / "reviews_clean.parquet",
                               columns=["row_id", "author_id", "submission_time"]).set_index("row_id")
-    days = reviews["submission_time"].dt.normalize() if protocol == "A" else None
-    data = make_history_consistent(data, days)
+    days = reviews["submission_time"].dt.normalize()
+    data = make_history_consistent(data, days if protocol == "A" else None)
     return reviewer_history(data, reviews["author_id"], days)
 
 
@@ -296,9 +299,8 @@ class Design:
         self.counts = COUNTS if getattr(data, "use_history_counts", True) else []
         if "H" in features:
             self.nums += HISTORY + ["log1p_" + c for c in self.counts]
-        self.reviewer = ["rev_rate"] + (["log1p_rev_n"] if getattr(data, "use_reviewer_count", True) else [])
         if "U" in features:
-            self.nums += self.reviewer
+            self.nums += ["rev_rate", "log1p_rev_n"]
 
     def _values(self, df):
         num = df[self.data.metadata_numeric].astype(float).copy()
