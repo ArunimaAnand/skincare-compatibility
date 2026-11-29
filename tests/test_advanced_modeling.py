@@ -139,3 +139,10 @@ def test_family_bootstrap_uses_aligned_rows():
     assert result["n_families"] == 2
     assert result["delta_ap"] > 0
     assert result["repeats"] == 20
+
+
+def test_leaky_community_favorite_column_is_refused():
+    reviews, products, split, history, ingredients, _ = sample()
+    products["hl_community_favorite"] = [0, 1, 0]
+    with pytest.raises(ValueError, match="leaky"):
+        assemble(reviews, products, split, history, "A", ingredients)
