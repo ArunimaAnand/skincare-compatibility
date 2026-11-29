@@ -4,7 +4,7 @@
 
 A product's average rating combines experiences from many different people. A moisturizer that works well for one reviewer may disappoint another. This project asks whether **skin type and product ingredients help predict non-recommendation**, beyond basic information such as brand, category and price.
 
-This is a CSE 258 group project in the planning stage. The dataset and repository structure are available. The proposed methods are open for group review; data auditing, model implementation and experiments have not started.
+This is a CSE 258 group project. Data cleaning, EDA, ingredient features, baselines and the LightGBM ablations are implemented and tested; the pipeline below reproduces every result from the raw files.
 
 ## What we want to predict
 
@@ -23,25 +23,25 @@ A review's own rating, text and helpfulness would reveal information unavailable
 
 1. **Does skin type help?** Compare product metadata alone with the same model including skin type
 2. **Do ingredients help?** Add ingredient features while holding the model family and evaluation rows fixed
-3. **Does the approach work for unseen products?** Test on entire products excluded from training
+3. **Does the approach work for new products?** Test on product families launched after the training period
 
 ```mermaid
 flowchart LR
     A["Product metadata<br/>Brand · category · price"] --> B["Add skin type<br/>Does reviewer context help?"]
     B --> C["Add ingredients<br/>Does formulation information help?"]
-    C --> D["Compare predictions<br/>Known and unseen products"]
+    C --> D["Compare predictions<br/>Known and new products"]
     classDef default fill:#F9EFF2,stroke:#BE99A5,color:#49343D,stroke-width:1px;
     linkStyle default stroke:#BE99A5,stroke-width:1.5px;
 ```
 
-## Proposed study
+## Study design
 
-We will begin with a data audit, then agree on two separate evaluation protocols. **Known-product evaluation** uses chronological splits and evaluates products with training history. **Unseen-product evaluation** holds out entire product IDs, with no product overlap between training, validation and test.
+The data audit is done, and there are two separate evaluation protocols. **Known-product evaluation** uses chronological splits and evaluates products with training history. **New-product evaluation** uses the same dates and scores product families with no training reviews, i.e. products launched after the training period. Both protocols train only on reviews written before everything they are scored on.
 
 ```mermaid
 flowchart LR
     A["Catalog + reviews"] --> B["Audit and join<br/>Labels · missingness · duplicates"]
-    B --> C["Freeze splits<br/>Known / unseen products"]
+    B --> C["Freeze splits<br/>Known / new products, by time"]
     C --> D["Fit and compare<br/>Baselines + feature ablations"]
     D --> E["Evaluate separately<br/>Accuracy of probabilities + ranking"]
     classDef default fill:#F9EFF2,stroke:#BE99A5,color:#49343D,stroke-width:1px;
@@ -53,7 +53,7 @@ flowchart LR
 - **Evaluation.** Prioritize average precision for non-recommendation, alongside ROC-AUC, Brier score, calibration and skin-type subgroup results
 - **Fair comparison.** Fit transformations using training data only, select settings using validation, and evaluate all comparable models on identical test rows
 
-Historical models will need a declared fallback for unseen products. The study is limited to people who wrote reviews, and product metadata is a catalog snapshot. Any results will need to acknowledge these limitations.
+History features for new products fall back to category-level rates. The study is limited to people who wrote reviews, and product metadata is a catalog snapshot. Any results will need to acknowledge these limitations.
 
 ## Dataset
 
@@ -75,15 +75,27 @@ The `.gz` files can also be decompressed locally to ordinary CSVs. Keep generate
 
 **Source:** [Sephora Products and Skincare Reviews](https://www.kaggle.com/datasets/nadyinky/sephora-products-and-skincare-reviews), version 2, by Nadya (`nadyinky`). Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The CSV contents are unchanged; only compression was added. [File checksums and provenance](docs/dataset_manifest.json) are recorded for reproducibility.
 
-## Plans and structure
+## Pipeline and structure
+
+Run in this order. Notebooks read and write the shared `CSE258` folder (`CSE258_BASE`); generated data and predictions stay out of Git.
+
+| Step | Owner | Code | Produces |
+| --- | --- | --- | --- |
+| 1. Clean data, splits, history features | Edith | [`notebooks/data_cleaning.ipynb`](notebooks/data_cleaning.ipynb), [data dictionary](notebooks/DATA_DICTIONARY.md) | `data/clean/`: reviews, products, Split A/B, `features_A/B` |
+| 2. Ingredient features | Brianna | [`notebooks/ingredient_features.ipynb`](notebooks/ingredient_features.ipynb), `src/ingredients.py` | `results/ingredients_protocolA/B.csv` |
+| 3. EDA | Edith | [`notebooks/eda.ipynb`](notebooks/eda.ipynb) | figures and key numbers |
+| 4. Baselines (M0, M1, logistic regression, MF) | Hannah | [`notebooks/baselines_hannah.ipynb`](notebooks/baselines_hannah.ipynb), [`notebooks/mf_baseline_hannah.ipynb`](notebooks/mf_baseline_hannah.ipynb), `src/mf_baseline.py` | `results/baselines_results.csv`, baseline predictions |
+| 5. LightGBM ablations and evaluation | Arunima | [`notebooks/advanced_modeling.ipynb`](notebooks/advanced_modeling.ipynb), `src/modeling_*.py`, [docs](docs/advanced_modeling.md) | validation choices, test predictions, report |
+
+Shared code: `src/evaluation.py` and `src/evaluation_plots.py` (Brianna) score and plot every model the same way. History and reviewer features use only training reviews from strictly earlier days, for every row. Settings are chosen on validation only.
+
+Tests: `python -m pytest -q` from the repository root.
 
 | Location | Purpose |
 | --- | --- |
-| [One-page plan](docs/01_one_page_plan.md) | Problem, research questions and proposed scope |
-| [Implementation plan](docs/02_two_page_implementation_plan.md) | Proposed build sequence and dependencies |
-| [Technical specification](docs/03_full_technical_spec.md) | Data contracts, evaluation design and safeguards |
-| `src/` · `tests/` | Placeholders for implementation and tests |
-| `notebooks/` · `results/` | Future analysis and experiment outputs |
-| `presentation/` · `submission/` | Future course deliverables |
+| [One-page plan](docs/01_one_page_plan.md) | Problem and research questions |
+| [Implementation plan](docs/02_two_page_implementation_plan.md) | Build sequence |
+| [Technical specification](docs/03_full_technical_spec.md) | Data contracts, evaluation design and leakage rules |
+| `presentation/` · `submission/` | Course deliverables |
 
-The next step is to agree on scope and responsibilities as a group, then audit the dataset. Use focused branches and reviewed pull requests; see [CONTRIBUTING.md](CONTRIBUTING.md). The original assignment brief is still pending in this repository, so official submission requirements must be checked before preparing deliverables.
+Use focused branches and reviewed pull requests; see [CONTRIBUTING.md](CONTRIBUTING.md).

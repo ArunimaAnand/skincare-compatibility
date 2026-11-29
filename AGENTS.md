@@ -2,7 +2,7 @@
 
 ## Current scope
 
-This is an initial shared project skeleton. The dataset is available, but auditing, implementation and experiments have not started. Planning documents are proposals for group discussion. Do not present individual choices, roles or dates as group decisions.
+Data cleaning, EDA, ingredient features, baselines and LightGBM ablations are implemented; README.md lists the pipeline order and owners. Do not present individual choices, roles or dates as group decisions.
 
 Read README.md and the three plans under docs/ before proposing changes. The original assignment brief is pending; verify official requirements before preparing submission artifacts.
 
@@ -20,9 +20,9 @@ Read README.md and the three plans under docs/ before proposing changes. The ori
 - Predict reported non-recommendation, without clinical or causal claims
 - Map explicit recommendation labels only; audit missing and invalid values
 - Exclude a review's own rating, text and post-review feedback from predictors
-- Keep chronological known-product and product-group cold-start evaluations separate
-- Fit transforms and historical features on training data only; prevent own-label leakage in training encodings
+- Keep known-product and new-product evaluations separate; both are chronological
+- Fit transforms on training data only; history and reviewer features use only training reviews from strictly earlier days
 - Freeze comparable evaluation rows and select model settings using validation only
 - Prioritize average precision, calibration and subgroup reporting, subject to group agreement
 
-No runnable scripts or test suite exist yet. Do not suggest running placeholder commands as if implemented.
+Run `python -m pytest -q` from the repository root before proposing changes.

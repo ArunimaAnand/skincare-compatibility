@@ -1,3 +1,3 @@
 # Results
 
-No experiments have been run. Future local predictions, metrics and model artifacts belong here and are ignored by Git. Publish reviewed, aggregate findings in the final report once available.
+Generated predictions, metrics and model outputs are written to the shared `CSE258` folder and ignored by Git. Aggregate findings go in the final report.

@@ -1,13 +1,13 @@
 # ONE-PAGE PLAN — Skincare Compatibility (CSE 258, Fall 2026)
 
-> Draft for group discussion. Scope, methods, ownership and schedule are not finalized. No implementation or experiments have started.
+> Original project plan. The implemented pipeline, owners and how to run it are in the README; where this plan and the code differ, the code and its documentation are current.
 
 ## Study at a glance
 
 ```mermaid
 flowchart LR
     A["Review outcome<br/>Recommend or not"] --> B["Compare features<br/>Metadata + skin type + ingredients"]
-    B --> C["Two settings<br/>Known and unseen products"]
+    B --> C["Two settings<br/>Known and new products"]
     C --> D["Evidence<br/>Average precision + calibration"]
     classDef default fill:#F9EFF2,stroke:#BE99A5,color:#49343D,stroke-width:1px;
     linkStyle default stroke:#BE99A5,stroke-width:1.5px;
@@ -21,7 +21,7 @@ flowchart LR
 
 **Dataset.** Kaggle's `nadyinky/sephora-products-and-skincare-reviews`: `product_info.csv` joined via `product_id` to `reviews_*.csv`. Audit exact schema, row counts, unique authors/products, join coverage, skin-type completeness, recommendation-label completeness, negative prevalence, ingredient availability and duplicates before committing to modeling. Source: https://www.kaggle.com/datasets/nadyinky/sephora-products-and-skincare-reviews
 
-**Research questions.** RQ1: Does skin type improve on product/category information? RQ2: Do ingredient features add value beyond skin type and ordinary metadata? RQ3: Does that value persist when **entire products** are unseen during training?
+**Research questions.** RQ1: Does skin type improve on product/category information? RQ2: Do ingredient features add value beyond skin type and ordinary metadata? RQ3: Does that value persist for **new products** launched after the training period?
 
 **Valid predictors.** Skin type; product price, brand, categories, standardized ingredients; for known-product setting only, training-derived historical product and product×skin-type rates. **Do not use** a review's own rating/text/title, its recommendation status, post-review helpfulness or snapshot catalog aggregates (`rating`, `reviews`, `loves_count`) as inputs.
 

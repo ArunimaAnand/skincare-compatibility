@@ -1,13 +1,13 @@
 # FULL TECHNICAL SPECIFICATION — research, data, models, tests, evaluation and delivery
 
-> Draft for group discussion. Scope, methods, ownership and schedule are not finalized. No implementation or experiments have started.
+> Original project plan. The implemented pipeline, owners and how to run it are in the README; where this plan and the code differ, the code and its documentation are current.
 
 ## Evaluation architecture
 
 ```mermaid
 flowchart LR
     A["Clean review table<br/>Stable row_id + explicit labels"] --> B["A · Chronological split<br/>Known-product test subset"]
-    A --> C["B · Product-group split<br/>No product overlap"]
+    A --> C["B · New products, by time<br/>No family overlap"]
     B --> D["Fit within protocol A<br/>Train-only transforms"]
     C --> E["Fit within protocol B<br/>Train-only transforms"]
     D --> F["Validation selection<br/>Then fixed test evaluation"]
@@ -50,9 +50,9 @@ Anticipated review columns: `author_id`, `product_id`, `skin_type`, `is_recommen
 
 ## 3. Feature design (no leakage)
 
-**Allowed:** product category, brand, numeric price, ingredient list as written in catalog, self-reported skin type; optionally author ID ONLY for an explicitly authorized MF baseline in the known-product protocol; historical training-only aggregate rates.
+**Allowed:** product category, brand, numeric price, ingredient list as written in catalog, self-reported skin type; the reviewer's own history (author ID used only to look up that reviewer's earlier training reviews) and the MF baseline on known products; historical training-only aggregate rates.
 
-**Banned for predicting the same review:** own rating, own text/title, own `is_recommended`, helpfulness, post-review feedback, catalog-wide `rating`/`reviews`/`loves_count` and similar full-snapshot popularity metrics. Historical aggregates may use *training labels only*, but when used as predictors on training examples must be leave-one-out, cross-fit/out-of-fold, or past-only to avoid leakage.
+**Banned for predicting the same review:** own rating, own text/title, own `is_recommended`, helpfulness, post-review feedback, catalog-wide `rating`/`reviews`/`loves_count` and similar full-snapshot popularity metrics. Historical aggregates (product, brand, category and reviewer rates) use *training labels from strictly earlier days only*, for training, validation and test rows alike, so every row is built the same way and nothing written on or after the review's day is used. On the product-family split, training rows also exclude their own family.
 
 **Ingredients:** do not naïvely split every comma (e.g., embedded names/formulation sections). Begin by inspecting raw formatting and documenting simple parser behavior and parse failures. Baseline representation: `CountVectorizer`/`MultiLabelBinarizer` on normalized ingredient tokens or TF-IDF of cleaned ingredient strings, with vocabulary fitted on train only. Add ingredient missingness indicator. Avoid an unvalidated medical safety/irritation label dictionary. Preserve raw ingredient strings locally for traceability.
 
@@ -64,9 +64,9 @@ Sort by parsed review submission time; create a prospective chronological train/
 
 Potential risk: sorting all reviews may leave too few negative labels or known products in one interval. Do the audit before fixing proportions and report the decision.
 
-### B. Product-group cold-start holdout
+### B. New-product cold start (by time)
 
-Split unique product IDs into train/validation/test partitions (~70/15/15, stratify by category/product review volume if feasible without outcome-based bias). Entire product groups travel together, so there are **zero product-ID intersections**. Save `cold_start_manifest.csv` with `row_id`, `product_id`, `split`, plus metadata and checks. Reviewers may overlap across groups, but core model uses skin type rather than author ID. Learn ingredients and all other preprocessing from TRAIN products only. Cold-test has no product historical outcomes, so use global/category fallback for history-based methods and document coverage. Compare ingredient ablations across identical rows, fitting on same product groups.
+Use the same dates as protocol A: train on the oldest 70% of reviews; validate and test on the next periods, scoring only **product families with no training reviews** (products launched after the training period). Families, not products, are the unit, so a mini never sits on the other side of its full size, and no training review is written after an evaluated one. Saved as `split_B.csv` (`row_id`, `split`, `family_in_train`) and `split_B_products.csv`. Reviewers may overlap across groups, but core model uses skin type rather than author ID. Learn ingredients and all other preprocessing from TRAIN products only. Cold-test has no product historical outcomes, so use global/category fallback for history-based methods and document coverage. Compare ingredient ablations across identical rows, fitting on same product groups.
 
 **Critical:** don't compute category×skin type target means across all reviews then join; that is label leakage. Use training labels only.
 
