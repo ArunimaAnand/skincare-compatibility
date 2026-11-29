@@ -65,14 +65,15 @@ Test average precision (base rates: 0.187 on Split A, 0.101 on Split B). Every c
 | Model | Split A (known products) | Split B (new products) |
 | --- | --- | --- |
 | M0 (training rate) | 0.187 | 0.101 |
-| Logistic regression, best on validation | 0.260 | 0.129 |
+| Logistic regression (LR_base) | 0.260 | 0.126 |
 | Matrix factorization (reviewer × product) | 0.261 | n/a |
-| LightGBM PSH (product history) | 0.275 | 0.139 |
-| **LightGBM PSHU (selected)** | **0.297** | **0.184** |
+| LightGBM PSH (product history) | 0.272 | 0.138 |
+| **LightGBM PSHU (selected)** | **0.295** | **0.182** |
 
-- PSHU beats every baseline significantly on both splits (Split A: +0.036 over logistic regression; Split B: +0.055)
+- PSHU beats every baseline significantly on both splits (Split A: +0.035 over logistic regression; Split B: +0.056)
 - Reviewer history is the largest gain, and it comes from returning reviewers
-- Skin type adds a small gain on Split A only; ingredients add nothing significant on either split
+- Skin type adds nothing significant; ingredients help known products only when product history is absent, and add nothing for new products
+- The "Community Favorite" highlight is excluded: Sephora awards it from community reception after launch, so it would leak later reviews
 
 Full tables: [docs/advanced_modeling.md](docs/advanced_modeling.md). New products fall back to category-level history. The study is limited to people who wrote reviews, product metadata is a catalog snapshot, and no clinical or causal claim is made.
 
