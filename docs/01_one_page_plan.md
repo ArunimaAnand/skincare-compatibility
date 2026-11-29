@@ -1,6 +1,6 @@
 # ONE-PAGE PLAN — Skincare Compatibility (CSE 258, Fall 2026)
 
-> Draft for group discussion. Scope, methods, ownership and schedule are not finalized. No implementation or experiments have started.
+> Original project plan. The implemented pipeline, owners and how to run it are in the README; where this plan and the code differ, the code and its documentation are current.
 
 ## Study at a glance
 

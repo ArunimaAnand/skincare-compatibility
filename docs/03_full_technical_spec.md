@@ -1,6 +1,6 @@
 # FULL TECHNICAL SPECIFICATION — research, data, models, tests, evaluation and delivery
 
-> Draft for group discussion. Scope, methods, ownership and schedule are not finalized. No implementation or experiments have started.
+> Original project plan. The implemented pipeline, owners and how to run it are in the README; where this plan and the code differ, the code and its documentation are current.
 
 ## Evaluation architecture
 
@@ -50,9 +50,9 @@ Anticipated review columns: `author_id`, `product_id`, `skin_type`, `is_recommen
 
 ## 3. Feature design (no leakage)
 
-**Allowed:** product category, brand, numeric price, ingredient list as written in catalog, self-reported skin type; optionally author ID ONLY for an explicitly authorized MF baseline in the known-product protocol; historical training-only aggregate rates.
+**Allowed:** product category, brand, numeric price, ingredient list as written in catalog, self-reported skin type; the reviewer's own history (author ID used only to look up that reviewer's earlier training reviews) and the MF baseline on known products; historical training-only aggregate rates.
 
-**Banned for predicting the same review:** own rating, own text/title, own `is_recommended`, helpfulness, post-review feedback, catalog-wide `rating`/`reviews`/`loves_count` and similar full-snapshot popularity metrics. Historical aggregates may use *training labels only*, but when used as predictors on training examples must be leave-one-out, cross-fit/out-of-fold, or past-only to avoid leakage.
+**Banned for predicting the same review:** own rating, own text/title, own `is_recommended`, helpfulness, post-review feedback, catalog-wide `rating`/`reviews`/`loves_count` and similar full-snapshot popularity metrics. Historical aggregates (product, brand, category and reviewer rates) use *training labels from strictly earlier days only*, for training, validation and test rows alike, so every row is built the same way and nothing written on or after the review's day is used. On the product-family split, training rows also exclude their own family.
 
 **Ingredients:** do not naïvely split every comma (e.g., embedded names/formulation sections). Begin by inspecting raw formatting and documenting simple parser behavior and parse failures. Baseline representation: `CountVectorizer`/`MultiLabelBinarizer` on normalized ingredient tokens or TF-IDF of cleaned ingredient strings, with vocabulary fitted on train only. Add ingredient missingness indicator. Avoid an unvalidated medical safety/irritation label dictionary. Preserve raw ingredient strings locally for traceability.
 

@@ -1,3 +1,3 @@
 # Tests
 
-No tests are implemented yet. Planned coverage includes label mapping, joins, unique row IDs, deterministic splits, zero product overlap for cold start, training-only transformations and aligned predictions. Add small synthetic fixtures with the first implementation.
+Run `python -m pytest -q` from the repository root. The tests use small synthetic data and cover leakage rules (history and reviewer features use only earlier reviews), split and join checks, aligned predictions, evaluation, the MF gradient and the baseline comparison.
