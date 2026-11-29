@@ -11,17 +11,15 @@ def days():
                                      "2020-01-03", "2020-01-02"]), index=list("abcde"))
 
 
-def test_split_b_drops_count_features():
-    reviews, products, split, history, ingredients, manifest = sample("B")
-    data = assemble(reviews, products, split, history, "B", ingredients, manifest)
-    d = pd.Series(pd.to_datetime([f"2020-01-0{i + 1}" for i in range(6)]), index=[f"r{i}" for i in range(6)])
-    check_history(data, d)
-    names = Design(data, "PSH").fit(data.train).names
-    assert not any(n.startswith("log1p_n_") for n in names)
-    assert all(h in names for h in HISTORY)
+def test_both_splits_use_history_rates_and_counts():
+    for protocol in "AB":
+        reviews, products, split, history, ingredients, manifest = sample(protocol)
+        data = assemble(reviews, products, split, history, protocol, ingredients, manifest)
+        names = Design(data, "PSH").fit(data.train).names
+        assert all(h in names for h in HISTORY) and sum(n.startswith("log1p_n_") for n in names) == 5
 
 
-def test_split_a_rejects_evaluation_rows_before_training():
+def test_evaluation_rows_before_training_are_rejected():
     reviews, products, split, history, ingredients, _ = sample("A")
     data = assemble(reviews, products, split, history, "A", ingredients)
     d = pd.Series(pd.to_datetime(["2020-01-05", "2020-01-06", "2020-01-01",

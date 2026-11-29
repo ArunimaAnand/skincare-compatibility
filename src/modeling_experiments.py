@@ -80,7 +80,7 @@ def family_bootstrap(pair, family_by_row, repeats=300, seed=42):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", type=Path, required=True, help="CSE258 folder with data/clean and results")
+    parser.add_argument("--base", type=Path, required=True, help="CSE258/final folder with data/clean and results")
     parser.add_argument("--protocol", choices=("A", "B"), required=True)
     parser.add_argument("--features", choices=FEATURE_SETS, nargs="+", required=True)
     parser.add_argument("--stage", choices=("validation", "final"), required=True)

@@ -19,8 +19,8 @@ HISTORY = ["hist_global", "hist_cat", "hist_cat_skin", "hist_brand",
            "hist_prod", "hist_prod_skin"]
 COUNTS = ["n_cat", "n_cat_skin", "n_brand", "n_prod", "n_prod_skin"]
 EXPECTED = {"A": {"train": 636462, "val": 83461, "test": 65890},
-            "B": {"train": 644186, "val": 127641, "test": 137714}}
-INGREDIENT_COLUMNS = {"A": 483, "B": 504}
+            "B": {"train": 636462, "val": 52791, "test": 69875}}
+INGREDIENT_COLUMNS = {"A": 483, "B": 483}
 FEATURE_SETS = ("P", "PS", "PSH", "PSHI", "PSI", "PSU", "PSHU")
 REVIEWER = ["rev_rate", "rev_n"]
 REVIEWER_K = 5      # smoothing toward the training non-recommend rate, in reviews
@@ -35,21 +35,16 @@ class SplitData:
     ingredients: pd.DataFrame | None
     metadata_categories: list[str]
     metadata_numeric: list[str]
-    use_history_counts: bool = True
 
 
 def check_history(data, days):
     """History features come from data cleaning (src/history_features.py): every row uses only
-    training reviews from strictly earlier days. Checks the Split A time order; on Split B the
-    n_* count columns are not used (on validation the selected Split B model scores higher
-    without them)."""
-    if data.protocol == "A":
-        last_train_day = data.train["row_id"].map(days).max()
-        for part in (data.val, data.test):
-            if part is not None and len(part) and part["row_id"].map(days).min() <= last_train_day:
-                raise ValueError("Split A evaluation rows must come after all training rows")
-    else:
-        data.use_history_counts = False
+    training reviews from strictly earlier days. Both splits share the same dates, so every
+    evaluation row must come after all training rows."""
+    last_train_day = data.train["row_id"].map(days).max()
+    for part in (data.val, data.test):
+        if part is not None and len(part) and part["row_id"].map(days).min() <= last_train_day:
+            raise ValueError("evaluation rows must come after all training rows")
     return data
 
 
@@ -96,7 +91,8 @@ def _same_keys(left, right, name):
 
 def assemble(reviews, products, split, history, protocol, ingredients=None,
              split_products=None, check_counts=False):
-    """Join the shared files without changing Edith's rows or split assignments."""
+    """Join the shared files without changing Edith's rows or split assignments.
+    Both splits share the same dates; Split A scores known products, Split B new product families."""
     if protocol not in EXPECTED:
         raise ValueError("protocol must be A or B")
     for name, frame, key in [("reviews", reviews, "row_id"),
@@ -149,23 +145,21 @@ def assemble(reviews, products, split, history, protocol, ingredients=None,
             raise ValueError("Split A known-product flag disagrees with train products")
         df = df.loc[df["split"].eq("train") | known].copy()
     else:
+        # Split B v2: same dates as Split A; evaluation rows are product families with no training reviews
         if split_products is None:
-            raise ValueError("Split B needs frozen split_B_products.csv")
+            raise ValueError("Split B needs split_B_products.csv")
         _unique_key(split_products, "product_id", "Split B products")
-        assignment = df[["product_id", "product_family_id", "split"]].drop_duplicates()
-        check = assignment.merge(split_products, on="product_id", how="left",
-                                 validate="one_to_one", suffixes=("", "_frozen"))
-        if check["split_frozen"].isna().any() or not check["split"].equals(check["split_frozen"]) or not check["product_family_id"].equals(check["product_family_id_frozen"]):
-            raise ValueError("Split B disagrees with frozen product assignments")
-        if assignment.groupby("product_family_id")["split"].nunique().gt(1).any():
-            raise ValueError("Split B product family crosses partitions")
-        if check_counts:
-            product_counts = split_products.groupby("split").size().to_dict()
-            family_counts = split_products.groupby("split")["product_family_id"].nunique().to_dict()
-            if product_counts != {"train": 1547, "val": 332, "test": 329}:
-                raise ValueError("Split B product counts differ from frozen v1")
-            if family_counts != {"train": 1398, "val": 297, "test": 297}:
-                raise ValueError("Split B family counts differ from frozen v1")
+        if "family_in_train" not in df or df["family_in_train"].isna().any():
+            raise ValueError("Split B needs family_in_train")
+        train_families = set(df.loc[df["split"] == "train", "product_family_id"])
+        seen = df["product_family_id"].isin(train_families)
+        if not seen.equals(df["family_in_train"].astype(bool)):
+            raise ValueError("Split B family flag disagrees with training families")
+        frozen = split_products.set_index("product_id")
+        if not df["product_family_id"].equals(df["product_id"].map(frozen["product_family_id"])) or \
+                not seen.equals(df["product_id"].map(frozen["family_in_train"]).astype(bool)):
+            raise ValueError("Split B disagrees with split_B_products.csv")
+        df = df.loc[df["split"].eq("train") | ~seen].copy()
 
     parts = {s: df.loc[df["split"].eq(s)].reset_index(drop=True)
              for s in ("train", "val", "test")}
@@ -181,7 +175,7 @@ def assemble(reviews, products, split, history, protocol, ingredients=None,
 
 
 def load_split(base, protocol, with_ingredients=False, check_counts=True):
-    """Read only the necessary columns from CSE258/data/clean and CSE258/results.
+    """Read only the necessary columns from BASE/data/clean and BASE/results (BASE = CSE258/final).
     History features are past-only for every row (built in data cleaning)."""
     data = _load_split(base, protocol, with_ingredients, check_counts)
     reviews = pd.read_parquet(Path(base) / "data" / "clean" / "reviews_clean.parquet",
@@ -220,9 +214,8 @@ class Design:
         self.nums = data.metadata_numeric.copy()
         if "S" in features:
             self.nums += ["skin_claim_match", "skin_claim_mismatch"]
-        self.counts = COUNTS if getattr(data, "use_history_counts", True) else []
         if "H" in features:
-            self.nums += HISTORY + ["log1p_" + c for c in self.counts]
+            self.nums += HISTORY + ["log1p_" + c for c in COUNTS]
         if "U" in features:
             self.nums += ["rev_rate", "log1p_rev_n"]
 
@@ -240,7 +233,7 @@ class Design:
                                            (match == 0)).astype(float)
         if "H" in self.features:
             num[HISTORY] = df[HISTORY].astype(float)
-            for c in self.counts:
+            for c in COUNTS:
                 num["log1p_" + c] = np.log1p(df[c].astype(float))
         if "U" in self.features:
             num["rev_rate"] = df["rev_rate"].astype(float)

@@ -39,10 +39,11 @@ def sample(protocol="A"):
         split.loc[2, "product_in_train"] = True
         manifest = None
     else:
-        split["split"] = ["train", "train", "val", "test", "val", "test"]
+        # Split B v2: f0 has training reviews; f1 and f2 are new families
+        split["family_in_train"] = [True, True, False, False, False, False]
         manifest = pd.DataFrame({"product_id": products.product_id,
                                  "product_family_id": products.product_family_id,
-                                 "split": ["train", "val", "test"]})
+                                 "family_in_train": [True, False, False]})
     ingredients = pd.DataFrame({"product_id": products.product_id,
                                 "ingredients_missing": [0, 0, 1],
                                 "ingr_water": [1.0, 0.5, 0.0]})
@@ -61,15 +62,25 @@ def test_a_keeps_train_and_only_known_holdout():
     assert not any(n in design.names for n in ["rating", "review_text", "row_id", "product_id", "y_negative"])
 
 
-def test_b_rejects_family_overlap_and_manifest_mismatch():
+def test_b_scores_only_new_families_and_rejects_mismatches():
     reviews, products, split, history, ingredients, manifest = sample("B")
     data = assemble(reviews, products, split, history, "B", ingredients, manifest)
-    assert len(data.test) == 2
-    bad = products.copy()
-    bad.loc[1, "product_family_id"] = "f0"
-    manifest.loc[1, "product_family_id"] = "f0"
-    with pytest.raises(ValueError, match="family crosses"):
-        assemble(reviews, bad, split, history, "B", ingredients, manifest)
+    assert data.train.row_id.tolist() == ["r0", "r1"]
+    assert data.val.row_id.tolist() == ["r2", "r4"] and len(data.test) == 2
+    # an evaluation row of a family that has training reviews belongs to Split A, not Split B
+    known = reviews.copy()
+    known.loc[2, "product_id"] = "p0"
+    flags = split.copy()
+    flags.loc[2, "family_in_train"] = True
+    data = assemble(known, products, flags, history, "B", ingredients, manifest)
+    assert data.val.row_id.tolist() == ["r4"]
+    # a family flag that disagrees with the training rows fails
+    with pytest.raises(ValueError, match="family flag"):
+        assemble(known, products, split, history, "B", ingredients, manifest)
+    bad = manifest.copy()
+    bad.loc[1, "family_in_train"] = True
+    with pytest.raises(ValueError, match="split_B_products"):
+        assemble(reviews, products, split, history, "B", ingredients, bad)
 
 
 def test_joins_and_labels_fail_closed():
