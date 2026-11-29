@@ -13,11 +13,10 @@ from sklearn.metrics import (accuracy_score, average_precision_score,
                              precision_score, recall_score, roc_curve)
 
 from src.modeling_data import Design, load_split
-from src.modeling_experiments import align_predictions
+from src.modeling_experiments import align_predictions, selected_feature_set
 from src.advanced_modeling import make_model
 
 
-SELECTED = {"A": "PSI", "B": "PS"}
 BASELINES = {"A": "M1_hist", "B": "LR_base"}
 
 
@@ -92,7 +91,8 @@ def analyze(base, output):
     summary = []
     subgroup = []
     thresholds = {}
-    for protocol, features in SELECTED.items():
+    for protocol in ("A", "B"):
+        features = selected_feature_set(base / "validation", protocol)
         data = load_split(base, protocol, with_ingredients="I" in features)
         choice = json.loads((base / "validation" / f"{protocol}_{features}.json").read_text())["selected"]
         threshold, val_probability = validation_threshold(data, features, choice)
@@ -127,7 +127,7 @@ def analyze(base, output):
             precision, recall, _ = precision_recall_curve(y, probability)
             ax.plot(recall, precision, label=f"{name} (AP {row['ap']:.3f})")
         ax.set(xlabel="Recall of non-recommendations", ylabel="Precision",
-               title=f"Split {protocol} test, frozen models", xlim=(0, 1), ylim=(0, 1))
+               title=f"Split {protocol} test", xlim=(0, 1), ylim=(0, 1))
         ax.legend(fontsize=8)
         fig.tight_layout()
         fig.savefig(output / f"pr_curve_{protocol}.png", dpi=160)

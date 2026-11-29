@@ -22,8 +22,8 @@ def report(base, output):
     for protocol in 'AB':
         for features in ['P','PS','PSH','PSHI','PSI']:
             choice = json.loads((base / 'validation' / f'{protocol}_{features}.json').read_text())['selected']
-            original.append(dict(protocol=protocol,model='Original_LGBM_'+features,
-                                 partition='val',family='Original LightGBM',features=features,
+            original.append(dict(protocol=protocol,model='Ablation_LGBM_'+features,
+                                 partition='val',family='Ablation LightGBM',features=features,
                                  seconds=choice['seconds'],trees=choice['best_iteration'],
                                  **choice['metrics']))
     baseline = pd.read_csv(base / 'results/baselines_results.csv')
@@ -68,8 +68,8 @@ def report(base, output):
         original_p = original_model.predict_proba(design.transform(data.val))[:,1]
         original_ap = average_precision_score(data.val.y_negative,original_p)
         if abs(original_ap - choice['metrics']['pr_auc']) > 1e-8:
-            raise ValueError(f'Original PS validation reconstruction differs: {protocol} {original_ap}')
-        selected['Original LightGBM PS'] = pd.DataFrame({'row_id':data.val.row_id,
+            raise ValueError(f'Ablation PS validation reconstruction differs: {protocol} {original_ap}')
+        selected['Ablation LightGBM PS'] = pd.DataFrame({'row_id':data.val.row_id,
             'y_true':data.val.y_negative.astype(int),'y_prob':original_p})
         if protocol == 'A':
             history_choices = val.loc[val.protocol.eq('A') & val.features.eq('PSH')]
@@ -81,15 +81,15 @@ def report(base, output):
             hmodel.fit(hdesign.transform(data.train),data.train.y_negative.to_numpy(dtype=int))
             hp = hmodel.predict_proba(hdesign.transform(data.val))[:,1]
             if abs(average_precision_score(data.val.y_negative,hp)-hchoice['metrics']['pr_auc']) > 1e-8:
-                raise ValueError('Original PSH validation reconstruction differs')
-            selected['Original history PSH'] = pd.DataFrame({'row_id':data.val.row_id,
+                raise ValueError('Ablation PSH validation reconstruction differs')
+            selected['Ablation PSH'] = pd.DataFrame({'row_id':data.val.row_id,
                 'y_true':data.val.y_negative.astype(int),'y_prob':hp})
         cluster = 'product_id' if protocol=='A' else 'product_family_id'
         by_row = data.val.set_index('row_id')[cluster]
-        pairs = [('CatBoost','LightGBM'),('CatBoost','Original LightGBM PS'),
-                 ('LightGBM','Original LightGBM PS')]
+        pairs = [('CatBoost','LightGBM'),('CatBoost','Ablation LightGBM PS'),
+                 ('LightGBM','Ablation LightGBM PS')]
         if protocol == 'A':
-            pairs.append(('Tuned history PSH','Original history PSH'))
+            pairs.append(('Tuned history PSH','Ablation PSH'))
         for left,right in pairs:
             pair = align_predictions(selected[left],selected[right])
             interval = family_bootstrap(pair,by_row,repeats=100)

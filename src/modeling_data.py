@@ -19,7 +19,6 @@ COUNTS = ["n_cat", "n_cat_skin", "n_brand", "n_prod", "n_prod_skin"]
 EXPECTED = {"A": {"train": 636462, "val": 83461, "test": 65890},
             "B": {"train": 644186, "val": 127641, "test": 137714}}
 INGREDIENT_COLUMNS = {"A": 483, "B": 504}
-HISTORY_MODES = ("original", "consistent")
 
 # Same smoothing strength and hierarchy as Edith's features_A/B (data_cleaning.ipynb, Step 5b)
 HISTORY_K = 20
@@ -40,18 +39,16 @@ class SplitData:
     ingredients: pd.DataFrame | None
     metadata_categories: list[str]
     metadata_numeric: list[str]
-    history_mode: str = "original"
     use_history_counts: bool = True
 
 
 def past_only_history(train, days, k=HISTORY_K):
-    """Rebuild Split A training-row history from reviews on strictly earlier days.
+    """Build Split A training-row history from reviews on strictly earlier days.
 
-    Edith's features give validation/test rows rates from all (earlier) training reviews,
-    but training rows get random out-of-fold rates that include later reviews of the same
-    product. That makes history look stronger in training than it is at prediction time.
-    Here each training row only sees labels from earlier days, which matches how
-    validation/test rows are built. Same-day reviews are excluded. Only train rows change.
+    Validation/test rows get rates from training reviews, all of which are earlier in time.
+    Training rows must be built the same way, so each one only sees labels from earlier days
+    (same-day reviews excluded). Edith's saved training-row values are random out-of-fold
+    rates that include later reviews of the same product, so they are replaced here.
     """
     df = train[["row_id", "y_negative", "secondary_category", "skin_type_clean",
                 "brand_id", "product_id"]].copy()
@@ -87,17 +84,13 @@ def past_only_history(train, days, k=HISTORY_K):
     return rebuilt.merge(out, on="row_id", how="left", validate="one_to_one")[train.columns]
 
 
-def apply_history_mode(data, mode, days=None):
-    """original: Edith's features unchanged.
-    consistent: build history the same way for training and evaluation rows.
-      Split A: training rows use past-only history (needs review dates).
-      Split B: drop the n_* count columns. Training rows' counts come from 4/5 of the
-      training data (family folds), evaluation rows' from all of it, so their scales differ."""
-    if mode not in HISTORY_MODES:
-        raise ValueError(f"history_mode must be one of {HISTORY_MODES}")
-    data.history_mode = mode
-    if mode == "original":
-        return data
+def make_history_consistent(data, days=None):
+    """Build history features the same way for training and evaluation rows.
+
+    Split A: training rows use past-only history (needs review dates).
+    Split B: the n_* count columns are not used. Training rows' counts come from 4/5 of the
+    training data (family folds), evaluation rows' from all of it, so their scales differ.
+    Validation and test rows are never changed."""
     if data.protocol == "A":
         if days is None:
             raise ValueError("Split A consistent history needs review dates")
@@ -207,17 +200,16 @@ def assemble(reviews, products, split, history, protocol, ingredients=None,
                      products, ingredients, cats, nums)
 
 
-def load_split(base, protocol, with_ingredients=False, check_counts=True,
-               history_mode="original"):
+def load_split(base, protocol, with_ingredients=False, check_counts=True):
     """Read only the necessary columns from CSE258/data/clean and CSE258/results.
-    history_mode: "original" (Edith's features as saved) or "consistent" (see apply_history_mode)."""
+    History features are made consistent between training and evaluation rows."""
     data = _load_split(base, protocol, with_ingredients, check_counts)
     days = None
-    if history_mode == "consistent" and protocol == "A":
+    if protocol == "A":
         days = pd.read_parquet(Path(base) / "data" / "clean" / "reviews_clean.parquet",
                                columns=["row_id", "submission_time"]
                                ).set_index("row_id")["submission_time"].dt.normalize()
-    return apply_history_mode(data, history_mode, days)
+    return make_history_consistent(data, days)
 
 
 def _load_split(base, protocol, with_ingredients=False, check_counts=True):

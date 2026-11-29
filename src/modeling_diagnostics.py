@@ -29,7 +29,7 @@ def history_drift(data):
     return pd.DataFrame(rows)
 
 
-def learning_curve(data, feature_set, choice, trees=70):
+def learning_curve(data, feature_set, choice, trees=200):
     design = Design(data, feature_set).fit(data.train)
     x_train = design.transform(data.train)
     x_val = design.transform(data.val)
@@ -97,7 +97,7 @@ def diagnose(base, output):
         ax.plot(frame["tree"], frame["train_ap"], linestyle="--", alpha=.6,
                 label=f"{name} training")
     ax.set(xlabel="Boosting trees", ylabel="Average precision",
-           title="Split A history models, exploratory learning curves")
+           title="Split A history models, learning curves")
     ax.legend(fontsize=8)
     fig.tight_layout()
     fig.savefig(output / "history_learning_curves_A.png", dpi=160)

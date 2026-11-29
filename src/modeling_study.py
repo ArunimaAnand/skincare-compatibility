@@ -95,7 +95,7 @@ def run(base, output):
     plan = {'seed': 42, 'max_trees': TREES, 'lightgbm_grid': LGB_GRID,
             'catboost_grid': CAT_GRID, 'test_evaluations': 0,
             'protocols': ['B', 'A'], 'folds': 2,
-            'history_note': 'A PSH evaluated on full train/validation only; supplied OOF histories cannot be reused within inner folds'}
+            'history_note': 'A PSH evaluated on full train/validation only, with past-only training history; no inner folds for PSH'}
     (output / 'plan.json').write_text(json.dumps(plan, indent=2))
     records = []
     for protocol in ('B', 'A'):

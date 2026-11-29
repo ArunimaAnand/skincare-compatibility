@@ -2,8 +2,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src.modeling_data import (COUNTS, HISTORY, HISTORY_K, Design, apply_history_mode,
-                               assemble, past_only_history)
+from src.modeling_data import (COUNTS, HISTORY, HISTORY_K, Design, assemble,
+                               make_history_consistent, past_only_history)
 from tests.test_advanced_modeling import sample
 
 
@@ -53,29 +53,20 @@ def test_past_only_never_reads_own_or_later_labels():
                                   after.loc[later].drop(columns="y_negative"))
 
 
-def test_original_mode_leaves_features_untouched():
-    reviews, products, split, history, ingredients, _ = sample("A")
-    data = assemble(reviews, products, split, history, "A", ingredients)
-    before = data.train.copy()
-    apply_history_mode(data, "original")
-    pd.testing.assert_frame_equal(before, data.train)
-    assert data.use_history_counts
-
-
-def test_split_b_consistent_drops_count_features():
+def test_split_b_drops_count_features():
     reviews, products, split, history, ingredients, manifest = sample("B")
     data = assemble(reviews, products, split, history, "B", ingredients, manifest)
-    apply_history_mode(data, "consistent")
+    make_history_consistent(data)
     names = Design(data, "PSH").fit(data.train).names
     assert not any(n.startswith("log1p_n_") for n in names)
     assert all(h in names for h in HISTORY)
 
 
-def test_split_a_consistent_rejects_evaluation_rows_before_training():
+def test_split_a_rejects_evaluation_rows_before_training():
     reviews, products, split, history, ingredients, _ = sample("A")
     data = assemble(reviews, products, split, history, "A", ingredients)
     d = pd.Series(pd.to_datetime(["2020-01-05", "2020-01-06", "2020-01-01",
                                   "2020-01-07", "2020-01-08", "2020-01-09"]),
                   index=[f"r{i}" for i in range(6)])
     with pytest.raises(ValueError, match="after all training rows"):
-        apply_history_mode(data, "consistent", d)
+        make_history_consistent(data, d)

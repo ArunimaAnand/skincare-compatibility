@@ -8,12 +8,19 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score
 
-from src.modeling_data import HISTORY_MODES, load_split
+from src.modeling_data import load_split
 from src.advanced_modeling import fit_final, fit_validation
 from src.evaluation import evaluate
 
 
 FEATURE_SETS = ("P", "PS", "PSH", "PSHI", "PSI")
+
+
+def selected_feature_set(choices, protocol):
+    """Feature set with the highest validation AP. Test results never enter this choice."""
+    scores = {f: json.loads((Path(choices) / f"{protocol}_{f}.json").read_text())["selected"]["metrics"]["pr_auc"]
+              for f in FEATURE_SETS}
+    return max(scores, key=scores.get)
 
 
 def prediction_frame(df, probabilities, model, protocol):
@@ -80,30 +87,22 @@ def main():
     parser.add_argument("--stage", choices=("validation", "final"), required=True)
     parser.add_argument("--output", type=Path, required=True, help="local untracked output folder")
     parser.add_argument("--choices", type=Path, help="folder of validation JSON choices for final stage")
-    parser.add_argument("--history-mode", choices=HISTORY_MODES, default="original",
-                        help="consistent = same history construction for train and evaluation rows")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
-    data = load_split(args.base, args.protocol, with_ingredients=any("I" in f for f in args.features),
-                      history_mode=args.history_mode)
+    data = load_split(args.base, args.protocol, with_ingredients=any("I" in f for f in args.features))
     for feature_set in args.features:
-        # History runs with consistent history get their own name so they never replace frozen files
-        v2 = args.history_mode == "consistent" and "H" in feature_set
-        name = f"LGBM_{feature_set}" + ("_v2" if v2 else "")
-        choice_file = (args.choices or args.output) / f"{args.protocol}_{feature_set}{'_v2' if v2 else ''}.json"
+        name = f"LGBM_{feature_set}"
+        choice_file = (args.choices or args.output) / f"{args.protocol}_{feature_set}.json"
         if args.stage == "validation":
             if choice_file.exists():
                 raise FileExistsError(f"refusing to overwrite an existing validation choice: {choice_file}")
             run = fit_validation(data, feature_set)
-            run["history_mode"] = args.history_mode
             choice_file.write_text(json.dumps(run, indent=2))
             print(args.protocol, feature_set, "validation", run["selected"], flush=True)
         else:
             if not choice_file.exists():
                 raise FileNotFoundError(f"validate before final evaluation: {choice_file}")
             choice = json.loads(choice_file.read_text())
-            if choice.get("history_mode", "original") != args.history_mode:
-                raise ValueError("validation choice was made with a different history mode")
             selected = choice["selected"]
             p, _, _ = fit_final(data, feature_set, selected)
             result = evaluate(data.test["y_negative"], p,
