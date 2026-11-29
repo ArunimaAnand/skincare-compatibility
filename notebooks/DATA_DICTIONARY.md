@@ -6,7 +6,7 @@ Rows: 909,541 reviews · 2,261 products · 2,044 product families.
 ## Rules for every model
 1. **Target:** `y_negative = 1` if the reviewer did not recommend the product (`is_recommended == 0`).
 2. **Never use as inputs:** the review's own `rating`, `review_title`, `review_text`, `helpfulness`, feedback counts, or `is_recommended` (they contain the answer). They are kept for EDA only.
-3. **History rates** come only from `features_A` / `features_B` (training labels only, out-of-fold). Do not compute your own from the full data.
+3. **History rates** come only from `features_A` / `features_B` (training labels from strictly earlier days only). Do not compute your own from the full data.
 4. **Split A results:** score only validation/test rows with `product_in_train == True`, and report how many were dropped.
 5. **Split B** is grouped by `product_family_id`; never move a product between sets. Version v1 — rebuilt only after an ingredient-parser change, and announced when it is.
 
@@ -70,4 +70,4 @@ Split A: by review date, 70/15/15 of reviews. Split B: by product family, strati
 | `n_cat`, `n_cat_skin`, `n_brand`, `n_prod`, `n_prod_skin` | training reviews behind each rate (0 = parent-rate fallback) |
 
 Smoothing: `(negatives + 20 x parent rate) / (reviews + 20)`. Parents: category -> global, category x skin -> category, brand -> category, product -> category, product x skin -> category x skin.
-Training rows: 5-fold out-of-fold (Split A random folds; Split B folds by product family, so product-level features are always the fallback, as for unseen test products).
+Every row counts only training reviews from strictly earlier days. Split B training rows also skip their own product family, so product-level features are always the fallback, as for unseen test products.
