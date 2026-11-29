@@ -1,6 +1,6 @@
 # Advanced Modeling
 
-Seven LightGBM configurations compare product metadata (P), skin type (S), history features (H), ingredients (I) and reviewer history (U): P, PS, PSH, PSHI, PSI, PSU, PSHU. Both splits are chronological with the same dates: Split A scores products with training reviews, Split B v2 product families with no training reviews (new launches). Settings and the headline model are selected on validation AP. Test results are reported only after settings are frozen and are never used for any choice.
+Seven LightGBM configurations compare product metadata (P), skin type (S), history features (H), ingredients (I) and reviewer history (U): P, PS, PSH, PSHI, PSI, PSU, PSHU. Both splits are chronological with the same dates: Split A scores products with training reviews, Split B product families with no training reviews (new launches). Settings and the headline model are selected on validation AP. Test results are reported only after settings are frozen and are never used for any choice.
 
 ## History features
 

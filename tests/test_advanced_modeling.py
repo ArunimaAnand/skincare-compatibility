@@ -39,7 +39,7 @@ def sample(protocol="A"):
         split.loc[2, "product_in_train"] = True
         manifest = None
     else:
-        # Split B v2: f0 has training reviews; f1 and f2 are new families
+        # Split B: f0 has training reviews; f1 and f2 are new families
         split["family_in_train"] = [True, True, False, False, False, False]
         manifest = pd.DataFrame({"product_id": products.product_id,
                                  "product_family_id": products.product_family_id,

@@ -1,6 +1,6 @@
 # IMPLEMENTATION PLAN — Condensed, ~2-page handoff
 
-> Original project plan. The implemented pipeline, owners and how to run it are in the README; where this plan and the code differ, the code and its documentation are current.
+> Project plan, written before implementation. Everything below is now implemented: the README has the pipeline, owners and results, and [advanced_modeling.md](advanced_modeling.md) has the full tables. Where this plan and the code differ, the code and its documentation are current.
 
 ## Implementation sequence
 
@@ -9,14 +9,14 @@ flowchart LR
     A["Data preparation<br/>Audit + cleaned table"] --> B["Protocol review<br/>Review and freeze splits"]
     B --> C["Baselines<br/>Baseline models"]
     B --> D["Shared features<br/>Ingredients + evaluation API"]
-    C --> E["Model comparison<br/>LightGBM + matched ablations"]
+    C --> E["Model comparison<br/>LightGBM ablations<br/>+ product and reviewer history"]
     D --> E
     E --> F["Team<br/>Results + notebook + presentation"]
     classDef default fill:#F9EFF2,stroke:#BE99A5,color:#49343D,stroke-width:1px;
     linkStyle default stroke:#BE99A5,stroke-width:1.5px;
 ```
 
-*Planned workflow; implementation and evaluation are pending.*
+*Implemented. Results: README and [advanced_modeling.md](advanced_modeling.md).*
 
 ## A. Scope and success criteria
 
@@ -63,14 +63,14 @@ Everyone writes prediction tables with `row_id, y_true, y_prob, model, protocol,
 
 ## F. Collaboration and integration
 
-Workstream ownership and shared interfaces are pending group agreement. Proposed workstreams are data preparation, baseline models, ingredient features, evaluation and comparative experiments. Changes should use focused branches and reviewed pull requests.
+Owners: data preparation and EDA (Edith), baseline models (Hannah), ingredient features and shared evaluation code (Brianna), comparative experiments (Arunima). Each workstream has its own branch and reviewed pull request.
 
 ## G. Dates, submission and risk control
 
-The group will agree on milestones after reviewing scope and data availability. Verify the official course deadline before setting dates.
+Verify the official course deadline on Gradescope.
 
 **Deliver exactly what assignment asks:** self-contained Jupyter notebook exported as `workbook.html`; ~20-minute MP4 linked in `video_url.txt` (Drive anyone-with-link access or public YouTube); later `responses.txt` peer grading. Five assessed components: task, EDA, modeling, evaluation, related work. You do not need an LLM, webapp or clinical claims. No fabricated results; report why negative findings might occur.
 
-## H. Immediate next action
+## H. Remaining work
 
-Review the proposed scope together. The audit script and tests do not exist yet; agree on their interfaces and acceptance checks before implementation. Data auditing and split review precede modeling.
+The audit, splits, features, baselines, model comparison and tests are done. What remains is the final notebook (`workbook.html`), the presentation video and related work.

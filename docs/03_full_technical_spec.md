@@ -1,6 +1,6 @@
 # FULL TECHNICAL SPECIFICATION — research, data, models, tests, evaluation and delivery
 
-> Original project plan. The implemented pipeline, owners and how to run it are in the README; where this plan and the code differ, the code and its documentation are current.
+> Project plan, written before implementation. Everything below is now implemented: the README has the pipeline, owners and results, and [advanced_modeling.md](advanced_modeling.md) has the full tables. Where this plan and the code differ, the code and its documentation are current.
 
 ## Evaluation architecture
 
@@ -18,9 +18,9 @@ flowchart LR
     linkStyle default stroke:#BE99A5,stroke-width:1.5px;
 ```
 
-*Planned workflow; implementation and evaluation are pending.*
+*Implemented. Results: README and [advanced_modeling.md](advanced_modeling.md).*
 
-This document expands the short plan; it is a **proposed** implementation, not a claim that the team has completed experiments. Assignment source: `source_materials/CSE258_Assignment_2_2026.pdf`. Last updated 2026-11-19. Follow Gradescope for exact deadlines and the dataset audit for empirical facts.
+This document expands the short plan. Assignment source: the course's Assignment 2 brief (not stored in this repository). Last updated 2026-11-29. Follow Gradescope for exact deadlines and the dataset audit for empirical facts.
 
 ## 1. Scientific statement
 
@@ -66,7 +66,7 @@ Potential risk: sorting all reviews may leave too few negative labels or known p
 
 ### B. New-product cold start (by time)
 
-Use the same dates as protocol A: train on the oldest 70% of reviews; validate and test on the next periods, scoring only **product families with no training reviews** (products launched after the training period). Families, not products, are the unit, so a mini never sits on the other side of its full size, and no training review is written after an evaluated one. Saved as `split_B.csv` (`row_id`, `split`, `family_in_train`) and `split_B_products.csv`. Reviewers may overlap across groups, but core model uses skin type rather than author ID. Learn ingredients and all other preprocessing from TRAIN products only. Cold-test has no product historical outcomes, so use global/category fallback for history-based methods and document coverage. Compare ingredient ablations across identical rows, fitting on same product groups.
+Use the same dates as protocol A: train on the oldest 70% of reviews; validate and test on the next periods, scoring only **product families with no training reviews** (products launched after the training period). Families, not products, are the unit, so a mini never sits on the other side of its full size, and no training review is written after an evaluated one. Saved as `split_B.csv` (`row_id`, `split`, `family_in_train`) and `split_B_products.csv`. Reviewers may overlap across groups; the reviewer-history features (U) use only each reviewer's earlier training reviews. Learn ingredients and all other preprocessing from TRAIN products only. Cold-test has no product historical outcomes, so use global/category fallback for history-based methods and document coverage. Compare ingredient ablations across identical rows, fitting on same product groups.
 
 **Critical:** don't compute category×skin type target means across all reviews then join; that is label leakage. Use training labels only.
 
@@ -100,7 +100,7 @@ Validate `0<=y_prob<=1`, no NaNs, same row IDs and label alignment across model 
 
 ## 7. Collaboration interface and suggested APIs
 
-Proposed boundaries are data preparation, ingredient transformation, baseline training, comparative modeling and shared evaluation. Owners and function signatures remain open for group review. Each implementation should preserve stable row IDs and use the same agreed split manifest for a given protocol.
+Workstreams: data preparation (Edith), ingredient transformation and shared evaluation (Brianna), baseline training (Hannah), comparative modeling (Arunima). Each implementation should preserve stable row IDs and use the same agreed split manifest for a given protocol.
 
 **Saved prediction format:** `row_id, y_true, y_prob, protocol, split_name, model_name` plus `skin_type`, `product_id` for diagnostics. One model per file is fine. Lock `row_id` uniqueness. Final notebook should present executed code/figures and not rely on graders re-running code.
 
@@ -121,20 +121,20 @@ Proposed boundaries are data preparation, ingredient transformation, baseline tr
 
 ## 9. GitHub repository and submission files
 
-Use `README.md` as accessible project overview and `AGENTS.md` as Codex work instructions. `.gitignore` excludes `data/raw`, `data/processed`, results large artifacts, `.venv`, caches, downloaded account exports and local `private_context/`. The six original source files are tracked as data/*.csv.gz. Apart from these versioned inputs, commit only code, small figures, summaries and supplied course materials.
+Use `README.md` as accessible project overview and `AGENTS.md` as instructions for coding agents. `.gitignore` excludes `data/raw`, `data/processed`, results large artifacts, `.venv`, caches, downloaded account exports and local `private_context/`. The six original source files are tracked as data/*.csv.gz. Apart from these versioned inputs, commit only code, small figures, summaries and supplied course materials.
 
 **Assignment source requires:** `workbook.html` begins with `<!DOCTYPE html>` and opens in browser; `video_url.txt` contains one link to an accessible MP4 (Google Drive with anyone-with-link, or YouTube); later peer-grade using `responses.txt`. The video must be playable/downloadable; the assignment autograder checks download, >1MB and video/mp4 for Drive links. Presentation five sections: predictive task; EDA/collection/preprocessing; modeling; evaluation; related work. Rubric lists 5 marks each + 4 for peer grading = 29. Deadline tentatively Tue Week 10, final exact time on Gradescope. No ordinary late submissions.
 
 ## 10. Acceptance checklist for final submission
 
-- [ ] Audit summary included (counts and missingness from actual dataset).
-- [ ] Target polarity clear; all unknown labels handled explicitly.
-- [ ] Banned/leaky features demonstrably excluded from feature matrices.
-- [ ] Known-product and cold-start split files versioned reproducibly; zero product overlap in cold start.
-- [ ] Simple baseline and a course-relevant model implemented correctly.
-- [ ] LightGBM/ingredient experiment uses matched model family/data split.
-- [ ] Test results contain main metrics and subgroup/calibration diagnostics.
-- [ ] Methods, uncertainty and limitations stated without unsupported clinical claims.
+- [x] Audit summary included (counts and missingness from actual dataset).
+- [x] Target polarity clear; all unknown labels handled explicitly.
+- [x] Banned/leaky features demonstrably excluded from feature matrices.
+- [x] Known-product and cold-start split files versioned reproducibly; zero family overlap in cold start.
+- [x] Simple baseline and a course-relevant model implemented correctly.
+- [x] LightGBM/ingredient experiment uses matched model family/data split.
+- [x] Test results contain main metrics and subgroup/calibration diagnostics.
+- [x] Methods, uncertainty and limitations stated without unsupported clinical claims.
 - [ ] Clear related-work comparison and original contributions.
 - [ ] Final executed notebook exported to HTML, checked starts with DOCTYPE and opens correctly.
 - [ ] ~20-minute presentation has corresponding code/plots and accessible MP4 link.

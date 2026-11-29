@@ -1,3 +1,3 @@
 # Source materials
 
-The original Assignment 2 PDF has not been supplied for this repository setup. Add the verified course brief here when available. Conversation exports and private notes must remain outside Git.
+The Assignment 2 brief is not stored in this repository; check the course site and Gradescope for the official requirements. Conversation exports and private notes stay outside Git.

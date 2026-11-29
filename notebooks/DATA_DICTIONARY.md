@@ -8,7 +8,7 @@ Rows: 909,541 reviews · 2,261 products · 2,044 product families.
 2. **Never use as inputs:** the review's own `rating`, `review_title`, `review_text`, `helpfulness`, feedback counts, or `is_recommended` (they contain the answer). They are kept for EDA only.
 3. **History rates** come only from `features_A` / `features_B` (training labels from strictly earlier days only). Do not compute your own from the full data.
 4. **Split A results:** score only validation/test rows with `product_in_train == True`, and report how many were dropped.
-5. **Split B results:** score only validation/test rows with `family_in_train == False` (new products), train on all training rows. Version v2: same dates as Split A.
+5. **Split B results:** score only validation/test rows with `family_in_train == False` (new products), train on all training rows. Same dates as Split A.
 
 ## Files
 | File | One row per | Join key |

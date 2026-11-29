@@ -2,41 +2,46 @@
 
 ### Why do highly rated skincare products still disappoint some reviewers?
 
-A product's average rating combines experiences from many different people. A moisturizer that works well for one reviewer may disappoint another. This project asks whether **skin type and product ingredients help predict non-recommendation**, beyond basic information such as brand, category and price.
+A product's average rating combines experiences from many different people. A moisturizer that works well for one reviewer may disappoint another. This project asks what predicts **non-recommendation**: product information (brand, category, price), the reviewer's skin type, the product's ingredients, the product's track record, and the reviewer's own history.
 
-This is a CSE 258 group project. Data cleaning, EDA, ingredient features, baselines and the LightGBM ablations are implemented and tested; the pipeline below reproduces every result from the raw files.
+This is a CSE 258 group project. Data cleaning, EDA, ingredient features, baselines and the LightGBM ablations are implemented and tested, and the pipeline below reproduces every result from the raw files. **Main finding:** the reviewer's own past reviews and the product's track record carry most of the signal; skin type and ingredients add little.
 
-## What we want to predict
+## What we predict
 
-Each observation is a reviewer–product review event. The proposed output is the probability that the reviewer does **not recommend** the product.
+Each observation is a reviewer–product review event. The output is the probability that the reviewer does **not recommend** the product.
 
-| Component | Proposed definition |
+| Component | Definition |
 | --- | --- |
-| Inputs | Self-reported skin type, brand, category, price and ingredients |
+| Inputs | Brand, category, price and catalog flags; self-reported skin type; ingredients; product, brand and category history; the reviewer's history |
 | Target | `1` for an explicit non-recommendation; `0` for a recommendation |
-| Missing labels | Audit and document them; never assume a missing label means recommendation |
+| Missing labels | Rows without an explicit label are dropped; a missing label is never treated as a recommendation |
 | Interpretation | Patterns in reported satisfaction, without clinical or causal claims |
 
-A review's own rating, text and helpfulness would reveal information unavailable before the review. Those fields, along with catalog-wide rating and review-count aggregates, will be excluded from predictors.
+A review's own rating, text and helpfulness would reveal information unavailable before the review. Those fields, along with catalog-wide rating and review-count aggregates, are excluded from predictors. History features count only training reviews from strictly earlier days.
 
 ## Research questions
 
 1. **Does skin type help?** Compare product metadata alone with the same model including skin type
 2. **Do ingredients help?** Add ingredient features while holding the model family and evaluation rows fixed
-3. **Does the approach work for new products?** Test on product families launched after the training period
+3. **Do history features help?** Add the product's track record (H) and the reviewer's own past reviews (U)
+4. **Does the approach work for new products?** Test on product families launched after the training period
 
 ```mermaid
 flowchart LR
-    A["Product metadata<br/>Brand · category · price"] --> B["Add skin type<br/>Does reviewer context help?"]
-    B --> C["Add ingredients<br/>Does formulation information help?"]
-    C --> D["Compare predictions<br/>Known and new products"]
+    A["P · Product metadata<br/>Brand · category · price"] --> B["S · Skin type<br/>Reviewer context"]
+    B --> C["I · Ingredients<br/>Formulation"]
+    B --> D["H · Product history<br/>Earlier reviews of the product, brand, category"]
+    B --> E["U · Reviewer history<br/>The reviewer's earlier reviews"]
+    C --> F["Compare on validation<br/>Known and new products"]
+    D --> F
+    E --> F
     classDef default fill:#F9EFF2,stroke:#BE99A5,color:#49343D,stroke-width:1px;
     linkStyle default stroke:#BE99A5,stroke-width:1.5px;
 ```
 
 ## Study design
 
-The data audit is done, and there are two separate evaluation protocols. **Known-product evaluation** uses chronological splits and evaluates products with training history. **New-product evaluation** uses the same dates and scores product families with no training reviews, i.e. products launched after the training period. Both protocols train only on reviews written before everything they are scored on.
+There are two evaluation protocols, both chronological (training before 2021-10-03, validation until 2022-06-24, then test). **Known-product evaluation** uses chronological splits and evaluates products with training history. **New-product evaluation** uses the same dates and scores product families with no training reviews, i.e. products launched after the training period. Both protocols train only on reviews written before everything they are scored on.
 
 ```mermaid
 flowchart LR
@@ -48,12 +53,28 @@ flowchart LR
     linkStyle default stroke:#BE99A5,stroke-width:1.5px;
 ```
 
-- **Baselines.** Start with constant and smoothed historical rates, then logistic regression
-- **Extensions.** Compare LightGBM and ingredient features through matched ablations; final choices depend on the audit
-- **Evaluation.** Prioritize average precision for non-recommendation, alongside ROC-AUC, Brier score, calibration and skin-type subgroup results
-- **Fair comparison.** Fit transformations using training data only, select settings using validation, and evaluate all comparable models on identical test rows
+- **Baselines.** Training non-recommend rate (M0), best single smoothed history rate (M1), logistic regression with and without ingredients, and matrix factorization (reviewer × product and skin type × product, Split A only)
+- **Models.** LightGBM on seven feature sets: P, PS, PSH, PSHI, PSI, PSU, PSHU. A CatBoost study (validation only) gave no gain
+- **Evaluation.** Average precision for non-recommendation is primary, alongside ROC-AUC, Brier score, calibration, top-10% precision and skin-type subgroups. Differences use paired bootstraps that resample products (A) or families (B)
+- **Fair comparison.** Transformations are fit on training data only, settings are chosen on validation only, and all models are scored on identical test rows
 
-History features for new products fall back to category-level rates. The study is limited to people who wrote reviews, and product metadata is a catalog snapshot. Any results will need to acknowledge these limitations.
+## Results
+
+Test average precision (base rates: 0.187 on Split A, 0.101 on Split B). Every choice was made on validation.
+
+| Model | Split A (known products) | Split B (new products) |
+| --- | --- | --- |
+| M0 (training rate) | 0.187 | 0.101 |
+| Logistic regression, best on validation | 0.260 | 0.129 |
+| Matrix factorization (reviewer × product) | 0.261 | n/a |
+| LightGBM PSH (product history) | 0.275 | 0.139 |
+| **LightGBM PSHU (selected)** | **0.297** | **0.184** |
+
+- PSHU beats every baseline significantly on both splits (Split A: +0.036 over logistic regression; Split B: +0.055)
+- Reviewer history is the largest gain, and it comes from returning reviewers
+- Skin type adds a small gain on Split A only; ingredients add nothing significant on either split
+
+Full tables: [docs/advanced_modeling.md](docs/advanced_modeling.md). New products fall back to category-level history. The study is limited to people who wrote reviews, product metadata is a catalog snapshot, and no clinical or causal claim is made.
 
 ## Dataset
 
@@ -77,7 +98,7 @@ The `.gz` files can also be decompressed locally to ordinary CSVs. Keep generate
 
 ## Pipeline and structure
 
-Run in this order. Notebooks read and write the shared `CSE258` folder (`CSE258_BASE`); generated data and predictions stay out of Git.
+Run in this order. Notebooks read and write the shared Google Drive folder `CSE258/final` (set `CSE258_BASE` to it when running outside Colab); generated data and predictions stay out of Git.
 
 | Step | Owner | Code | Produces |
 | --- | --- | --- | --- |
@@ -93,8 +114,8 @@ Tests: `python -m pytest -q` from the repository root.
 
 | Location | Purpose |
 | --- | --- |
-| [One-page plan](docs/01_one_page_plan.md) | Problem and research questions |
-| [Implementation plan](docs/02_two_page_implementation_plan.md) | Build sequence |
+| [One-page plan](docs/01_one_page_plan.md) | Problem and research questions (original plan) |
+| [Implementation plan](docs/02_two_page_implementation_plan.md) | Build sequence (original plan) |
 | [Technical specification](docs/03_full_technical_spec.md) | Data contracts, evaluation design and leakage rules |
 | `presentation/` · `submission/` | Course deliverables |
 

@@ -145,7 +145,7 @@ def assemble(reviews, products, split, history, protocol, ingredients=None,
             raise ValueError("Split A known-product flag disagrees with train products")
         df = df.loc[df["split"].eq("train") | known].copy()
     else:
-        # Split B v2: same dates as Split A; evaluation rows are product families with no training reviews
+        # Split B: same dates as Split A; evaluation rows are product families with no training reviews
         if split_products is None:
             raise ValueError("Split B needs split_B_products.csv")
         _unique_key(split_products, "product_id", "Split B products")
