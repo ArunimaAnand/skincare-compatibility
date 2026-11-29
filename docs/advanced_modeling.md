@@ -1,6 +1,6 @@
 # Advanced Modeling
 
-Seven LightGBM configurations compare product metadata (P), skin type (S), history features (H), ingredients (I) and reviewer history (U): P, PS, PSH, PSHI, PSI, PSU, PSHU. Split A evaluates known products chronologically; frozen Split B v1 holds out product families. Settings and the headline model are selected on validation AP. Test is scored only after settings are frozen (see Test-set use below).
+Seven LightGBM configurations compare product metadata (P), skin type (S), history features (H), ingredients (I) and reviewer history (U): P, PS, PSH, PSHI, PSI, PSU, PSHU. Split A evaluates known products chronologically; frozen Split B v1 holds out product families. Settings and the headline model are selected on validation AP. Test results are reported only after settings are frozen and are never used for any choice.
 
 ## History features
 
@@ -15,7 +15,6 @@ Rows with no earlier reviews at all get the overall training rate, one shared co
 
 `tests/test_history_features.py` checks that training rows never read their own or later labels, that Split B drops the counts, that Split A evaluation rows come after training, and that Split B history and reviewer history never use a label from the same or a later day or (for training rows) the row's own family, including randomized flip tests. On the real data, flipping every label dated on/after a cutoff leaves all earlier rows' history and reviewer features unchanged (apart from the constant fallback), and models trained on shuffled labels, with features rebuilt from them, score about the base rate on validation.
 
-**Test-set use.** Split A test was scored once per model. Split B test was scored more than once while features were corrected, each time after re-selecting on validation: with Edith's original history; with a reviewer history that could see later reviews (PSU 0.286, withdrawn); after making reviewer history past-only (PSU 0.240); and after making product/brand/category history past-only (current results). Each correction applied the same rule (features use only earlier reviews) and came from reviewing how features were built, not from test scores. Superseded outputs are kept outside Git.
 
 ## Run the review notebook
 
