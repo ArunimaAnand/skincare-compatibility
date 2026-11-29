@@ -28,12 +28,9 @@ def report(base, output):
                                  **choice['metrics']))
     baseline = pd.read_csv(base / 'results/baselines_results.csv')
     baseline = baseline.loc[baseline.split.eq('val')].copy()
-    baseline['family'] = 'Hannah reported baseline'
+    baseline['family'] = 'Hannah baseline'
     baseline['partition'] = 'val'
-    # Source: Hannah's executed small-grid notebook; prediction artifacts still needed.
-    mf = pd.DataFrame([dict(protocol='A',model='MF_author',pr_auc=.2541,family='Hannah reported MF'),
-                       dict(protocol='A',model='MF_skin',pr_auc=.2609,family='Hannah reported MF')])
-    combined = pd.concat([val,pd.DataFrame(original),baseline,mf],ignore_index=True)
+    combined = pd.concat([val,pd.DataFrame(original),baseline],ignore_index=True)
     combined.to_csv(output / 'validation_comparison.csv',index=False)
     subgroup, intervals = [], []
     for protocol in 'AB':

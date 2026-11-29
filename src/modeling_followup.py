@@ -15,9 +15,7 @@ from sklearn.metrics import (accuracy_score, average_precision_score,
 from src.modeling_data import Design, load_split
 from src.modeling_experiments import align_predictions, selected_feature_set
 from src.advanced_modeling import make_model
-
-
-BASELINES = {"A": "M1_hist", "B": "LR_base"}
+from src.baseline_comparison import strongest_baseline
 
 
 def top_fraction(y, probability, fraction=0.1, row_ids=None):
@@ -105,7 +103,7 @@ def analyze(base, output):
                                   validate="one_to_one")
         expected["y_true"] = expected["y_true"].astype(int)
         align_predictions(reference, expected)
-        other_name = BASELINES[protocol]
+        other_name = strongest_baseline(base, protocol)
         other = load_checked(base / "results" / f"pred_{other_name}_{protocol}.csv", reference)
         p0 = float(data.train["y_negative"].mean())
         models = [("M0_global", np.full(len(reference), p0)),

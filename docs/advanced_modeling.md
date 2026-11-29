@@ -4,16 +4,13 @@ Seven LightGBM configurations compare product metadata (P), skin type (S), histo
 
 ## History features
 
-History features are smoothed past dissatisfaction rates (`hist_*`) and the number of reviews behind each rate (`n_*`), with Edith's hierarchy and smoothing (K = 20). Training rows must be built the same way as the validation/test rows the model scores. `load_split` enforces this (`make_history_consistent` in `modeling_data.py`):
+History features are smoothed past dissatisfaction rates (`hist_*`) and the number of reviews behind each rate (`n_*`), with Edith's hierarchy and smoothing (K = 20). They are built in data cleaning (`src/history_features.py`) by one rule for every row, training, validation and test alike: count only **training** reviews from **strictly earlier days**, which is what was known when the review was written. On Split B, families are held out regardless of time, so training rows also skip their own product family (evaluation families never appear in training); product-level rates are therefore the category rates. Split A validation/test rows come after all training rows, which the loader checks. The `n_*` counts are not used on Split B: on validation, the selected Split B model scores higher without them (0.272 vs 0.267).
 
-- **Split A:** validation/test rows use rates from training reviews, all earlier in time. Each training row uses only reviews from strictly earlier days. Edith's saved training-row values are random out-of-fold rates that include later reviews of the same product, so they are rebuilt. Validation/test values are unchanged.
-- **Split B:** families are held out regardless of time, so Edith's saved rates can include training reviews written after the review being predicted. Every Split B row (training, validation, test) is rebuilt from training reviews on strictly earlier days; training rows also exclude their own product family (`past_only_history_b`). Counting all training reviews, the rebuild reproduces Edith's saved evaluation values exactly. Product-level rates equal their category rates (no product reviews on Split B), as in Edith's features. Counts are not used on Split B.
+**Reviewer history (U):** each review gets the reviewer's smoothed past non-recommend rate (`rev_rate`, smoothing 5 reviews toward the training rate) and number of earlier training reviews (`rev_n`), from `author_id` (`reviewer_history` in `modeling_data.py`, same counting code as the history features). Every row, on both splits, uses only the reviewer's training reviews from strictly earlier days. Split B training rows also exclude their own product family, because evaluation families never appear in training.
 
-**Reviewer history (U):** each review gets the reviewer's smoothed past non-recommend rate (`rev_rate`, smoothing 5 reviews toward the training rate) and number of earlier training reviews (`rev_n`), from `author_id` (`reviewer_history` in `modeling_data.py`). Every row, on both splits, uses only the reviewer's training reviews from strictly earlier days. Split B training rows also exclude their own product family, because evaluation families never appear in training.
+Rows with no earlier reviews at all get the overall training rate, one shared constant.
 
-Rows with no earlier reviews at all get the overall training rate, one shared constant (on Split B, 86 first-day rows for history).
-
-`tests/test_history_features.py` checks that training rows never read their own or later labels, that Split B drops the counts, that Split A evaluation rows come after training, and that Split B history and reviewer history never use a label from the same or a later day or (for training rows) the row's own family, including randomized flip tests. On the real data, flipping every label dated on/after a cutoff leaves all earlier rows' history and reviewer features unchanged (apart from the constant fallback), and models trained on shuffled labels, with features rebuilt from them, score about the base rate on validation.
+`tests/test_history_rates.py` and `tests/test_history_features.py` check that training rows never read their own or later labels, that Split B drops the counts, that Split A evaluation rows come after training, and that Split B history and reviewer history never use a label from the same or a later day or (for training rows) the row's own family, including randomized flip tests. On the real data, flipping every label dated on/after a cutoff leaves all earlier rows' history and reviewer features unchanged (apart from the constant fallback), and models trained on shuffled labels, with features rebuilt from them, score about the base rate on validation.
 
 
 ## Run the review notebook
@@ -23,7 +20,7 @@ Install `requirements-modeling.txt` in a virtual environment and set `CSE258_BAS
 Required input layout:
 
 - `data/clean/`: reviews_clean.parquet, products_clean.parquet, features_A.parquet, features_B.parquet, split_A.csv, split_B.csv, split_B_products.csv
-- `results/`: ingredients_protocolA.csv, ingredients_protocolB.csv, baseline prediction CSVs named pred_MODEL_PROTOCOL.csv
+- `results/`: ingredients_protocolA.csv, ingredients_protocolB.csv, Hannah's baselines_results.csv and baseline prediction CSVs named pred_MODEL_PROTOCOL.csv
 - `validation/`: A/B JSON choices for all seven feature configurations
 - `candidate_final/`: all fourteen LightGBM prediction CSVs; `report/` with test_metrics.csv, cluster_bootstrap.csv and figures/calibration_A/B.png, figures/skin_type_A/B.png
 - `followup/`: followup_metrics.csv, followup_skin_types.csv, ingredient_similarity_validation_B.csv, pr_curve_A/B.png, risk_deciles_A/B.png, history_learning_curves_A.png
@@ -40,15 +37,17 @@ python -m src.modeling_experiments --base "$CSE258_BASE" --protocol A --features
 python -m src.modeling_evaluation --base "$CSE258_BASE" --runs "$CSE258_BASE/candidate_final" --repeats 500
 python -m src.modeling_followup --base "$CSE258_BASE" --output "$CSE258_BASE/followup"
 python -m src.modeling_diagnostics --base "$CSE258_BASE" --output "$CSE258_BASE/followup"
+python -m src.ingredient_similarity --base "$CSE258_BASE" --output "$CSE258_BASE/followup"
 ```
 
 ## Code and checks
 
-- modeling_data.py validates frozen counts, joins, partitions, and family separation; builds consistent history and reviewer-history features; fits feature transformations on training rows
+- history_features.py builds the past-only history features (used by data cleaning) and the shared earlier-days counting
+- modeling_data.py validates frozen counts, joins, partitions, family separation and Split A time order; adds reviewer history; fits feature transformations on training rows
 - advanced_modeling.py defines the validation search and the refit at the chosen tree count
 - modeling_experiments.py runs explicitly requested training stages, picks the validation-best feature set, and aligns predictions by row ID
 - modeling_evaluation.py scores saved test predictions, runs paired cluster bootstraps and draws calibration/skin-type figures; it never overwrites an existing report
-- baseline_comparison.py distinguishes reported AP from artifact-verified AP and retains discrepancies
+- baseline_comparison.py reads Hannah's results table, picks her strongest baseline on validation, and checks her reported test AP against her saved predictions
 - modeling_followup.py computes validation-threshold metrics, PR/risk-decile plots and subgroup uncertainty
 - modeling_diagnostics.py records training/validation learning curves, history train/validation distributions, ingredient sparsity and descriptive family effects
 - ingredient_similarity.py implements an exploratory ingredient-neighbor baseline evaluated only on validation
@@ -68,21 +67,26 @@ Test AP (base rates 0.187 on A, 0.154 on B):
 | LGBM_PSI | 0.2484 | 0.2014 |
 | LGBM_PSU | 0.2805 | 0.2403 |
 | LGBM_PSHU | **0.2966** (validation-selected) | **0.2486** (validation-selected) |
-| M1_hist (Hannah) | 0.2478 | n/a |
-| LR_base (Hannah) | 0.2409 | 0.2021 |
+| M1_hist (Hannah) | 0.2478 | 0.1823 |
+| LR_base (Hannah) | 0.2602 | 0.2095 |
+| LR_ingr (Hannah) | 0.2648 | 0.2092 |
+| MF_author (Hannah) | 0.2611 | n/a |
+| MF_skin (Hannah) | 0.2528 | n/a |
 
-- **Split A:** PSHU (ROC-AUC 0.651) is significantly better than PSH (+0.022, 95% CI [+0.016, +0.029]), M1_hist (+0.049, [+0.039, +0.058]) and LR_base (+0.056, [+0.040, +0.071]). Top-10% precision is 35.9% (lift 1.91). Product history (PSH − PS = +0.032) and reviewer history (PSU − PS = +0.038) each help significantly. Adding ingredients to PSH lowers AP slightly (−0.005). Skin type adds a small significant gain over metadata (+0.004).
-- **Split B:** PSHU (ROC-AUC 0.638) is significantly better than PSH (+0.039, [+0.026, +0.056]) and LR_base (+0.046, [+0.031, +0.067]); top-10% precision 30.2% (lift 1.97). Reviewer history is the main gain (PSU − PS = +0.030, [+0.017, +0.050]); brand/category history adds nothing on its own (PSH − PS = −0.001) but helps first-time reviewers together with reviewer history (0.227 vs 0.215 for PSU).
+Hannah's baselines use the same past-only history features; LR_base is her strongest baseline on validation on both splits.
+
+- **Split A:** PSHU (ROC-AUC 0.651) is significantly better than PSH (+0.022, 95% CI [+0.016, +0.029]) and every baseline: LR_base (+0.036, [+0.026, +0.046]), MF_author (+0.035, [+0.022, +0.048]), LR_ingr (+0.032), MF_skin (+0.044), M1_hist (+0.049). Top-10% precision is 35.8% (lift 1.91, vs 1.59 for LR_base). Product history (PSH − PS = +0.032) and reviewer history (PSU − PS = +0.038) each help significantly. Adding ingredients to PSH lowers AP slightly (−0.005). Skin type adds a small significant gain over metadata (+0.004).
+- **Split B:** PSHU (ROC-AUC 0.638) is significantly better than PSH (+0.039, [+0.026, +0.056]) and every baseline: LR_base (+0.039, [+0.025, +0.058]), LR_ingr (+0.039), M1_hist (+0.066); top-10% precision 30.2% (lift 1.97, vs 1.59 for LR_base). Reviewer history is the main gain (PSU − PS = +0.030, [+0.017, +0.050]); brand/category history adds nothing on its own (PSH − PS = −0.001) but helps first-time reviewers together with reviewer history (0.227 vs 0.215 for PSU).
 - **Reviewer gain:** comes entirely from returning reviewers (about a third of test reviews), where AP rises by about +0.09 on both splits; first-time reviewers gain nothing from it.
 - **Interpretation:** the reviewer's own tendency and the product's track record drive dissatisfaction; skin-type match and ingredients add little.
 - **Learning curves:** Split A PSH and PSHI keep improving on validation until 131 and 86 trees.
 - Ingredient similarity reaches validation AP 0.1988; no test evaluation was run.
 
-MF_author and MF_skin apply to A only. Their reported AP values are 0.2269 and 0.2444. LR_base uses Edith's saved history features; a like-for-like comparison needs it refit with the history construction above. Split B holds out families regardless of time; its features use only earlier reviews, but the model is still trained on reviews that can postdate evaluated ones. Catalog metadata are snapshots. Review rows repeat product information, so intervals resample products (A) or families (B). No clinical or causal claim is made.
+MF_author and MF_skin apply to A only (no vectors for unseen products). Split B holds out families regardless of time; its features use only earlier reviews, but the model is still trained on reviews that can postdate evaluated ones. Catalog metadata are snapshots. Review rows repeat product information, so intervals resample products (A) or families (B). No clinical or causal claim is made.
 
 ## Exploratory model-family study
 
-`modeling_study.py` compares CatBoost P+S with eight fixed LightGBM configurations on both protocols. Two CatBoost settings are depth/L2 (4,10) and (6,30). All use seed 42, learning rate 0.05 and a 200-tree ceiling. Tree counts are selected by sklearn average precision over staged predictions (CatBoost every 20 trees; LightGBM every five). It is a limited-budget study, not exhaustive optimization; the unequal tree-count resolution is disclosed.
+`modeling_study.py` compares CatBoost P+S with eight fixed LightGBM configurations on both protocols. Two CatBoost settings are depth/L2 (4,10) and (6,30). All use seed 42, learning rate 0.05 and a 200-tree ceiling. Tree counts are selected by sklearn average precision over staged predictions (CatBoost every 20 trees; LightGBM every five). It is a limited-budget study, not exhaustive optimization, and the two model families are checked at different tree-count steps.
 
 Two inner folds use whole product families in B and expanding time cutoffs in A, with equal timestamps kept together. Each candidate also receives the external validation rows. All preprocessing is fit within each training partition. CatBoost uses the same P+S values as LightGBM with native categorical inputs. Product/reviewer identifiers are excluded. A second eight-setting PSH sensitivity analysis uses full A training/validation only.
 
@@ -91,7 +95,7 @@ python -m src.modeling_study --base "$CSE258_BASE" --output "$CSE258_BASE/develo
 python -m src.modeling_study_report --base "$CSE258_BASE" --output "$CSE258_BASE/development_study"
 ```
 
-The study refuses to overwrite an existing output directory, writes its plan before fitting, and never scores test. Comparison intervals resample products for A and families for B, with 100 repetitions; they are exploratory and do not correct for candidate selection. Hannah's MF validation AP values (0.2541 author, 0.2609 skin) come from her executed notebook.
+The study refuses to overwrite an existing output directory, writes its plan before fitting, and never scores test. Comparison intervals resample products for A and families for B, with 100 repetitions; they are exploratory and do not correct for candidate selection.
 
 CatBoost reference: https://catboost.ai/docs/en/concepts/loss-functions-classification (native PRAUC is not assumed identical to sklearn AP).
 

@@ -9,6 +9,8 @@ from scipy import sparse
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import OneHotEncoder
 
+from src.history_features import earlier_counts
+
 
 FLAGS = ["limited_edition", "online_only", "sephora_exclusive", "is_kit",
          "has_highlights", "has_skin_claim"]
@@ -23,15 +25,6 @@ FEATURE_SETS = ("P", "PS", "PSH", "PSHI", "PSI", "PSU", "PSHU")
 REVIEWER = ["rev_rate", "rev_n"]
 REVIEWER_K = 5      # smoothing toward the training non-recommend rate, in reviews
 
-# Same smoothing strength and hierarchy as Edith's features_A/B (data_cleaning.ipynb, Step 5b)
-HISTORY_K = 20
-HISTORY_LEVELS = [("cat", ["secondary_category"], "global"),
-                  ("cat_skin", ["secondary_category", "skin_type_clean"], "cat"),
-                  ("brand", ["brand_id"], "cat"),
-                  ("prod", ["product_id"], "cat"),
-                  ("prod_skin", ["product_id", "skin_type_clean"], "cat_skin")]
-
-
 @dataclass
 class SplitData:
     protocol: str
@@ -45,141 +38,17 @@ class SplitData:
     use_history_counts: bool = True
 
 
-def past_only_history(train, days, k=HISTORY_K):
-    """Build Split A training-row history from reviews on strictly earlier days.
-
-    Validation/test rows get rates from training reviews, all of which are earlier in time.
-    Training rows must be built the same way, so each one only sees labels from earlier days
-    (same-day reviews excluded). Edith's saved training-row values are random out-of-fold
-    rates that include later reviews of the same product, so they are replaced here.
-    """
-    df = train[["row_id", "y_negative", "secondary_category", "skin_type_clean",
-                "brand_id", "product_id"]].copy()
-    df["day"] = df["row_id"].map(days)
-    if df["day"].isna().any():
-        raise ValueError("missing review date for a training row")
-    df["y_negative"] = df["y_negative"].astype(float)
-
-    def prior(keys):
-        # labels and counts from earlier days only, per group
-        g = df.groupby(keys + ["day"], sort=True)["y_negative"].agg(neg="sum", n="size").reset_index()
-        if keys:
-            g["neg_prior"] = g.groupby(keys)["neg"].cumsum() - g["neg"]
-            g["n_prior"] = g.groupby(keys)["n"].cumsum() - g["n"]
-        else:
-            g["neg_prior"] = g["neg"].cumsum() - g["neg"]
-            g["n_prior"] = g["n"].cumsum() - g["n"]
-        m = df[keys + ["day"]].merge(g[keys + ["day", "neg_prior", "n_prior"]],
-                                     on=keys + ["day"], how="left", validate="many_to_one")
-        return m["neg_prior"].to_numpy(float), m["n_prior"].to_numpy(float)
-
-    out = pd.DataFrame({"row_id": df["row_id"].to_numpy()})
-    neg, n = prior([])
-    # The first training day has no earlier reviews, so it falls back to one constant: the
-    # overall training rate. Only first-day rows (a few hundred of ~636k) get this value.
-    # Every later row uses strictly earlier labels only.
-    out["hist_global"] = np.where(n > 0, neg / np.maximum(n, 1), df["y_negative"].mean())
-    for name, keys, parent in HISTORY_LEVELS:
-        neg, n = prior(keys)
-        out[f"hist_{name}"] = (neg + k * out[f"hist_{parent}"].to_numpy()) / (n + k)
-        out[f"n_{name}"] = n.astype(int)
-    rebuilt = train.drop(columns=HISTORY + COUNTS).reset_index(drop=True)
-    return rebuilt.merge(out, on="row_id", how="left", validate="one_to_one")[train.columns]
-
-
-def past_only_history_b(data, days, k=HISTORY_K):
-    """Build Split B history for every row from training reviews on strictly earlier days.
-
-    Split B holds out product families regardless of time, so Edith's saved rates can use
-    training reviews written after the review being predicted. Here every row (training,
-    validation, test) only uses training reviews from strictly earlier days, the same rule
-    as reviewer history. Training rows also exclude their own product family, because
-    evaluation families never appear in training. Product-level rates have no reviews on
-    Split B (n_prod = 0 everywhere), so they equal their parent rate, as in Edith's features.
-    The n_* columns are filled for completeness but not used on Split B."""
-    train = data.train
-    frame = train[["product_family_id", "secondary_category", "skin_type_clean", "brand_id"]].copy()
-    frame["day"] = train["row_id"].map(days).to_numpy()
-    if frame["day"].isna().any():
-        raise ValueError("missing review date for a training row")
-    frame["y"] = train["y_negative"].to_numpy(dtype=float)
-    frame["_all"] = 0  # lets the global rate use the same grouping code
-    prior = frame["y"].mean()
-    # (name, group keys, parent rate), same hierarchy and smoothing as Edith's features
-    levels = [("cat", ["secondary_category"], "global"),
-              ("cat_skin", ["secondary_category", "skin_type_clean"], "cat"),
-              ("brand", ["brand_id"], "cat")]
-
-    def daily(keys):
-        g = frame.groupby(keys + ["day"], sort=True)["y"].agg(neg="sum", n="size").reset_index()
-        g["cum_neg"] = g.groupby(keys)["neg"].cumsum()
-        g["cum_n"] = g.groupby(keys)["n"].cumsum()
-        return g
-
-    def train_counts(keys):
-        # strictly earlier days, minus the row's own family on those days
-        totals = []
-        for ks in (keys, keys + ["product_family_id"]):
-            g = daily(ks)
-            g["neg_prior"], g["n_prior"] = g["cum_neg"] - g["neg"], g["cum_n"] - g["n"]
-            m = frame[ks + ["day"]].merge(g[ks + ["day", "neg_prior", "n_prior"]],
-                                         on=ks + ["day"], how="left", validate="many_to_one")
-            totals.append((m["neg_prior"].to_numpy(float), m["n_prior"].to_numpy(float)))
-        return totals[0][0] - totals[1][0], totals[0][1] - totals[1][1]
-
-    def eval_counter(rows):
-        e = rows[["secondary_category", "skin_type_clean", "brand_id"]].copy()
-        e["_all"] = 0
-        e["day"] = rows["row_id"].map(days).to_numpy()
-        e["pos"] = np.arange(len(rows))
-        if e["day"].isna().any():
-            raise ValueError("missing review date for an evaluation row")
-        e = e.sort_values("day")
-
-        def counts(keys):
-            g = daily(keys).sort_values("day")
-            # running totals at the last training day strictly before the review's day
-            m = pd.merge_asof(e[keys + ["day", "pos"]], g[keys + ["day", "cum_neg", "cum_n"]],
-                              on="day", by=keys, allow_exact_matches=False).sort_values("pos")
-            return m["cum_neg"].fillna(0).to_numpy(), m["cum_n"].fillna(0).to_numpy()
-        return counts
-
-    def build(counts):
-        neg, n = counts(["_all"])
-        out = {"hist_global": np.where(n > 0, neg / np.maximum(n, 1), prior)}
-        for name, keys, parent in levels:
-            neg, n = counts(keys)
-            out[f"hist_{name}"] = (neg + k * out[f"hist_{parent}"]) / (n + k)
-            out[f"n_{name}"] = n.astype(int)
-        out["hist_prod"], out["hist_prod_skin"] = out["hist_cat"], out["hist_cat_skin"]
-        out["n_prod"] = out["n_prod_skin"] = np.zeros(len(neg), dtype=int)
-        return out
-
-    data.train = train.assign(**build(train_counts))
-    for part in ("val", "test"):
-        rows = getattr(data, part)
-        if rows is not None and len(rows):
-            setattr(data, part, rows.assign(**build(eval_counter(rows))))
-    return data
-
-
-def make_history_consistent(data, days):
-    """Build history features the same way for training and evaluation rows.
-
-    Split A: training rows use past-only history; evaluation rows already come after all
-    training rows and are unchanged.
-    Split B: every row uses training reviews from strictly earlier days, training rows
-    excluding their own family (past_only_history_b). The n_* count columns are not used."""
-    if days is None:
-        raise ValueError("consistent history needs review dates")
+def check_history(data, days):
+    """History features come from data cleaning (src/history_features.py): every row uses only
+    training reviews from strictly earlier days. Checks the Split A time order; on Split B the
+    n_* count columns are not used (on validation the selected Split B model scores higher
+    without them)."""
     if data.protocol == "A":
         last_train_day = data.train["row_id"].map(days).max()
         for part in (data.val, data.test):
             if part is not None and len(part) and part["row_id"].map(days).min() <= last_train_day:
                 raise ValueError("Split A evaluation rows must come after all training rows")
-        data.train = past_only_history(data.train, days)
     else:
-        data = past_only_history_b(data, days)
         data.use_history_counts = False
     return data
 
@@ -187,53 +56,31 @@ def make_history_consistent(data, days):
 def reviewer_history(data, authors, days, k=REVIEWER_K):
     """Add each reviewer's smoothed past non-recommend rate (rev_rate) and review count (rev_n).
 
-    Rule: a row may only use the reviewer's TRAINING reviews from strictly earlier days, which
-    is what would be known when the review is written. The same rule applies to training,
-    validation and test rows, on both splits, so the features have the same meaning everywhere.
-    Split B also excludes the row's own product family for training rows, because evaluation
-    families never appear in training. Reviewers with no earlier reviews get the training rate
-    (one constant for every such row)."""
-    train = data.train
-    author = train["row_id"].map(authors)
-    day = train["row_id"].map(days)
-    if author.isna().any() or day.isna().any():
-        raise ValueError("missing reviewer or date for a training row")
-    y = train["y_negative"].to_numpy(dtype=float)
-    prior = y.mean()
-    frame = pd.DataFrame({"author": author.to_numpy(), "day": day.to_numpy(), "y": y})
+    Same rule as the history features (src/history_features.py): a row only uses the reviewer's
+    TRAINING reviews from strictly earlier days, on both splits and for every row. On Split B,
+    training rows also skip their own product family. Reviewers with no earlier reviews get the
+    training rate."""
+    exclude = "product_family_id" if data.protocol == "B" else None
 
-    def earlier(keys):
-        g = frame.groupby(keys + ["day"], sort=True)["y"].agg(neg="sum", n="size").reset_index()
-        g["neg_prior"] = g.groupby(keys)["neg"].cumsum() - g["neg"]
-        g["n_prior"] = g.groupby(keys)["n"].cumsum() - g["n"]
-        m = frame.merge(g, on=keys + ["day"], how="left", validate="many_to_one")
-        return m["neg_prior"].to_numpy(float), m["n_prior"].to_numpy(float)
+    def frame(rows, part):
+        out = pd.DataFrame({"author": rows["row_id"].map(authors).to_numpy(),
+                            "day": rows["row_id"].map(days).to_numpy(),
+                            "y_negative": rows["y_negative"].to_numpy(dtype=float),
+                            "is_train": part == "train"})
+        if exclude:
+            out[exclude] = rows[exclude].to_numpy()
+        if out[["author", "day"]].isna().any().any():
+            raise ValueError(f"missing reviewer or date for a {part} row")
+        return out
 
-    neg, n = earlier(["author"])
-    if data.protocol == "B":
-        frame["family"] = train["product_family_id"].to_numpy()
-        same_neg, same_n = earlier(["author", "family"])
-        neg, n = neg - same_neg, n - same_n
-    data.train = train.assign(rev_rate=(neg + k * prior) / (n + k), rev_n=n)
-
-    # Running totals at the end of each training day, per reviewer
-    daily = frame.groupby(["author", "day"], sort=True)["y"].agg(neg="sum", n="size").reset_index()
-    daily["cum_neg"] = daily.groupby("author")["neg"].cumsum()
-    daily["cum_n"] = daily.groupby("author")["n"].cumsum()
-    daily = daily.sort_values("day")
-    for part in ("val", "test"):
+    train = frame(data.train, "train")
+    prior = train["y_negative"].mean()
+    for part in ("train", "val", "test"):
         rows = getattr(data, part)
         if rows is None or not len(rows):
             continue
-        e = pd.DataFrame({"pos": np.arange(len(rows)), "author": rows["row_id"].map(authors).to_numpy(),
-                          "day": rows["row_id"].map(days).to_numpy()})
-        if e[["author", "day"]].isna().any().any():
-            raise ValueError(f"missing reviewer or date for a {part} row")
-        # last training day strictly before the review's day
-        m = pd.merge_asof(e.sort_values("day"), daily[["author", "day", "cum_neg", "cum_n"]],
-                          on="day", by="author", allow_exact_matches=False).sort_values("pos")
-        s, c = m["cum_neg"].fillna(0).to_numpy(), m["cum_n"].fillna(0).to_numpy()
-        setattr(data, part, rows.assign(rev_rate=(s + k * prior) / (c + k), rev_n=c))
+        neg, n = earlier_counts(frame(rows, part), train, ["author"], exclude)
+        setattr(data, part, rows.assign(rev_rate=(neg + k * prior) / (n + k), rev_n=n))
     return data
 
 
@@ -335,12 +182,12 @@ def assemble(reviews, products, split, history, protocol, ingredients=None,
 
 def load_split(base, protocol, with_ingredients=False, check_counts=True):
     """Read only the necessary columns from CSE258/data/clean and CSE258/results.
-    History features are made consistent between training and evaluation rows."""
+    History features are past-only for every row (built in data cleaning)."""
     data = _load_split(base, protocol, with_ingredients, check_counts)
     reviews = pd.read_parquet(Path(base) / "data" / "clean" / "reviews_clean.parquet",
                               columns=["row_id", "author_id", "submission_time"]).set_index("row_id")
     days = reviews["submission_time"].dt.normalize()
-    data = make_history_consistent(data, days)
+    data = check_history(data, days)
     return reviewer_history(data, reviews["author_id"], days)
 
 

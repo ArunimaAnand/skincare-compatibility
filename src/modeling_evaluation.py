@@ -13,17 +13,13 @@ from src.modeling_data import load_split
 from src.modeling_experiments import (FEATURE_SETS, align_predictions, family_bootstrap,
                                       selected_feature_set)
 from src.evaluation import evaluate
+from src.baseline_comparison import baseline_names, strongest_baseline
 from src.evaluation_plots import plot_calibration, plot_pr_auc_by_skin_type
 
 
-# Each pair isolates one addition, or compares LightGBM with Hannah's strongest baselines
-PAIRS = {"A": [("LGBM_PS", "LGBM_P"), ("LGBM_PSH", "LGBM_PS"), ("LGBM_PSU", "LGBM_PS"),
-               ("LGBM_PSHU", "LGBM_PSH"), ("LGBM_PSHI", "LGBM_PSH"), ("LGBM_PSI", "LGBM_PS"),
-               ("LGBM_PSHU", "M1_hist"), ("LGBM_PSHU", "LR_base")],
-         "B": [("LGBM_PS", "LGBM_P"), ("LGBM_PSH", "LGBM_PS"), ("LGBM_PSU", "LGBM_PS"),
-               ("LGBM_PSHU", "LGBM_PSH"), ("LGBM_PSHI", "LGBM_PSH"), ("LGBM_PSI", "LGBM_PS"),
-               ("LGBM_PSU", "LR_base"), ("LGBM_PSHU", "LR_base")]}
-
+# Each pair isolates one feature addition (same pairs on both splits)
+LADDER = [("LGBM_PS", "LGBM_P"), ("LGBM_PSH", "LGBM_PS"), ("LGBM_PSU", "LGBM_PS"),
+          ("LGBM_PSHU", "LGBM_PSH"), ("LGBM_PSHI", "LGBM_PSH"), ("LGBM_PSI", "LGBM_PS")]
 
 def make_report(base, runs, repeats=300, output=None, choices=None):
     runs = Path(runs)
@@ -46,16 +42,10 @@ def make_report(base, runs, repeats=300, output=None, choices=None):
             pred = pd.read_csv(path)
             align_predictions(truth, pred)
             predictions[name] = pred
-        baseline = "M1_hist" if protocol == "A" else "LR_base"
-        baseline_names = ["M0_global", "M1_hist", "LR_base", "LR_ingr"]
-        if protocol == "A":
-            baseline_names += ["MF_author", "MF_skin"]
-        for name in baseline_names:
+        baseline = strongest_baseline(base, protocol)
+        others = [name for name in baseline_names(base, protocol) if name != "M0_global"]
+        for name in others:
             path = Path(base) / "results" / f"pred_{name}_{protocol}.csv"
-            if not path.exists():
-                if name == baseline:
-                    raise FileNotFoundError(path)
-                continue
             pred = pd.read_csv(path)
             if not pred["model"].eq(name).all() or not pred["protocol"].eq(protocol).all() or not pred["split"].eq("test").all():
                 raise ValueError(f"Prediction metadata mismatch: {path}")
@@ -73,7 +63,8 @@ def make_report(base, runs, repeats=300, output=None, choices=None):
                                  "pr_auc", "roc_auc", "brier")})
             scored[name] = result
 
-        pairs = PAIRS[protocol]
+        best = "LGBM_" + selected_feature_set(choices, protocol)
+        pairs = LADDER + [(best, name) for name in others]
         group_col = "product_id" if protocol == "A" else "product_family_id"
         group_by_row = pd.Series(data.test[group_col].to_numpy(),
                                  index=data.test["row_id"].to_numpy())
@@ -86,7 +77,6 @@ def make_report(base, runs, repeats=300, output=None, choices=None):
                                 "delta_ap": boot["delta_ap"], "ci_low": low, "ci_high": high,
                                 "significant": bool(low > 0 or high < 0)})
 
-        best = "LGBM_" + selected_feature_set(choices, protocol)
         chosen = {baseline: predictions[baseline], best: predictions[best]}
         fig = plot_calibration({name: (p["y_true"], p["y_prob"])
                                 for name, p in chosen.items()},
