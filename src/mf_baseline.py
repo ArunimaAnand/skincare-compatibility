@@ -21,6 +21,10 @@ Loss (averaged over N training reviews):
     [ sum BCE(y, z) + lam * (sum b_u^2 + sum b_i^2 + sum |p_u|^2 + sum |q_i|^2) ] / N
 
 minimised with L-BFGS (scipy), full batch, with an analytic gradient.
+
+Because the penalty is a sum over all parameters and the loss is divided by N, lam is on the
+scale of N: with ~636k training reviews, lam = 1 is almost no regularization. Tune lam over
+values above 1 (e.g. 1 to 1,000) on validation.
 """
 
 import numpy as np
