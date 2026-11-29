@@ -87,22 +87,99 @@ def past_only_history(train, days, k=HISTORY_K):
     return rebuilt.merge(out, on="row_id", how="left", validate="one_to_one")[train.columns]
 
 
-def make_history_consistent(data, days=None):
+def past_only_history_b(data, days, k=HISTORY_K):
+    """Build Split B history for every row from training reviews on strictly earlier days.
+
+    Split B holds out product families regardless of time, so Edith's saved rates can use
+    training reviews written after the review being predicted. Here every row (training,
+    validation, test) only uses training reviews from strictly earlier days, the same rule
+    as reviewer history. Training rows also exclude their own product family, because
+    evaluation families never appear in training. Product-level rates have no reviews on
+    Split B (n_prod = 0 everywhere), so they equal their parent rate, as in Edith's features.
+    The n_* columns are filled for completeness but not used on Split B."""
+    train = data.train
+    frame = train[["product_family_id", "secondary_category", "skin_type_clean", "brand_id"]].copy()
+    frame["day"] = train["row_id"].map(days).to_numpy()
+    if frame["day"].isna().any():
+        raise ValueError("missing review date for a training row")
+    frame["y"] = train["y_negative"].to_numpy(dtype=float)
+    frame["_all"] = 0  # lets the global rate use the same grouping code
+    prior = frame["y"].mean()
+    # (name, group keys, parent rate), same hierarchy and smoothing as Edith's features
+    levels = [("cat", ["secondary_category"], "global"),
+              ("cat_skin", ["secondary_category", "skin_type_clean"], "cat"),
+              ("brand", ["brand_id"], "cat")]
+
+    def daily(keys):
+        g = frame.groupby(keys + ["day"], sort=True)["y"].agg(neg="sum", n="size").reset_index()
+        g["cum_neg"] = g.groupby(keys)["neg"].cumsum()
+        g["cum_n"] = g.groupby(keys)["n"].cumsum()
+        return g
+
+    def train_counts(keys):
+        # strictly earlier days, minus the row's own family on those days
+        totals = []
+        for ks in (keys, keys + ["product_family_id"]):
+            g = daily(ks)
+            g["neg_prior"], g["n_prior"] = g["cum_neg"] - g["neg"], g["cum_n"] - g["n"]
+            m = frame[ks + ["day"]].merge(g[ks + ["day", "neg_prior", "n_prior"]],
+                                         on=ks + ["day"], how="left", validate="many_to_one")
+            totals.append((m["neg_prior"].to_numpy(float), m["n_prior"].to_numpy(float)))
+        return totals[0][0] - totals[1][0], totals[0][1] - totals[1][1]
+
+    def eval_counter(rows):
+        e = rows[["secondary_category", "skin_type_clean", "brand_id"]].copy()
+        e["_all"] = 0
+        e["day"] = rows["row_id"].map(days).to_numpy()
+        e["pos"] = np.arange(len(rows))
+        if e["day"].isna().any():
+            raise ValueError("missing review date for an evaluation row")
+        e = e.sort_values("day")
+
+        def counts(keys):
+            g = daily(keys).sort_values("day")
+            # running totals at the last training day strictly before the review's day
+            m = pd.merge_asof(e[keys + ["day", "pos"]], g[keys + ["day", "cum_neg", "cum_n"]],
+                              on="day", by=keys, allow_exact_matches=False).sort_values("pos")
+            return m["cum_neg"].fillna(0).to_numpy(), m["cum_n"].fillna(0).to_numpy()
+        return counts
+
+    def build(counts):
+        neg, n = counts(["_all"])
+        out = {"hist_global": np.where(n > 0, neg / np.maximum(n, 1), prior)}
+        for name, keys, parent in levels:
+            neg, n = counts(keys)
+            out[f"hist_{name}"] = (neg + k * out[f"hist_{parent}"]) / (n + k)
+            out[f"n_{name}"] = n.astype(int)
+        out["hist_prod"], out["hist_prod_skin"] = out["hist_cat"], out["hist_cat_skin"]
+        out["n_prod"] = out["n_prod_skin"] = np.zeros(len(neg), dtype=int)
+        return out
+
+    data.train = train.assign(**build(train_counts))
+    for part in ("val", "test"):
+        rows = getattr(data, part)
+        if rows is not None and len(rows):
+            setattr(data, part, rows.assign(**build(eval_counter(rows))))
+    return data
+
+
+def make_history_consistent(data, days):
     """Build history features the same way for training and evaluation rows.
 
-    Split A: training rows use past-only history (needs review dates).
-    Split B: the n_* count columns are not used. Training rows' counts come from 4/5 of the
-    training data (family folds), evaluation rows' from all of it, so their scales differ.
-    Validation and test rows are never changed."""
+    Split A: training rows use past-only history; evaluation rows already come after all
+    training rows and are unchanged.
+    Split B: every row uses training reviews from strictly earlier days, training rows
+    excluding their own family (past_only_history_b). The n_* count columns are not used."""
+    if days is None:
+        raise ValueError("consistent history needs review dates")
     if data.protocol == "A":
-        if days is None:
-            raise ValueError("Split A consistent history needs review dates")
         last_train_day = data.train["row_id"].map(days).max()
         for part in (data.val, data.test):
             if part is not None and len(part) and part["row_id"].map(days).min() <= last_train_day:
                 raise ValueError("Split A evaluation rows must come after all training rows")
         data.train = past_only_history(data.train, days)
     else:
+        data = past_only_history_b(data, days)
         data.use_history_counts = False
     return data
 
@@ -263,7 +340,7 @@ def load_split(base, protocol, with_ingredients=False, check_counts=True):
     reviews = pd.read_parquet(Path(base) / "data" / "clean" / "reviews_clean.parquet",
                               columns=["row_id", "author_id", "submission_time"]).set_index("row_id")
     days = reviews["submission_time"].dt.normalize()
-    data = make_history_consistent(data, days if protocol == "A" else None)
+    data = make_history_consistent(data, days)
     return reviewer_history(data, reviews["author_id"], days)
 
 

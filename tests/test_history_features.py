@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from src.modeling_data import (COUNTS, HISTORY, HISTORY_K, Design, assemble,
-                               make_history_consistent, past_only_history)
+                               make_history_consistent, past_only_history, past_only_history_b)
 from tests.test_advanced_modeling import sample
 
 
@@ -56,7 +56,8 @@ def test_past_only_never_reads_own_or_later_labels():
 def test_split_b_drops_count_features():
     reviews, products, split, history, ingredients, manifest = sample("B")
     data = assemble(reviews, products, split, history, "B", ingredients, manifest)
-    make_history_consistent(data)
+    d = pd.Series(pd.to_datetime([f"2020-01-0{i + 1}" for i in range(6)]), index=[f"r{i}" for i in range(6)])
+    make_history_consistent(data, d)
     names = Design(data, "PSH").fit(data.train).names
     assert not any(n.startswith("log1p_n_") for n in names)
     assert all(h in names for h in HISTORY)
@@ -153,3 +154,61 @@ def test_reviewer_history_ignores_labels_from_the_same_or_later_days():
             pd.testing.assert_series_equal(b.loc[early, "rev_n"], f.loc[early, "rev_n"])
             np.testing.assert_allclose(implied_negatives(b[early], prior_b),
                                        implied_negatives(f[early], prior_f), atol=1e-9)
+
+
+def history_b_data():
+    from types import SimpleNamespace
+    # one category/skin type/brand; families: a, c in f0. Days: a, b 1; c, e 2; d 3 (days()).
+    cols = {"secondary_category": "cream", "skin_type_clean": "dry", "brand_id": 1}
+    train = pd.DataFrame({"row_id": list("abcde"), "product_family_id": ["f0", "f1", "f0", "f3", "f4"],
+                          "y_negative": [1, 0, 1, 0, 1], **cols})
+    val = pd.DataFrame({"row_id": ["v", "w"], "product_family_id": ["f9", "f9"], "y_negative": [0, 1], **cols})
+    return SimpleNamespace(protocol="B", train=train, val=val, test=None)
+
+
+def test_split_b_history_uses_earlier_days_and_other_families():
+    data = past_only_history_b(history_b_data(), all_days())
+    tr = data.train.set_index("row_id")
+    assert tr.loc["a", "n_brand"] == 0 and tr.loc["b", "n_brand"] == 0   # day 1 sees nothing
+    assert tr.loc["c", "n_brand"] == 1        # day 2, family f0: b only (a is own family, e same day)
+    assert tr.loc["e", "n_brand"] == 2        # a and b
+    assert tr.loc["d", "n_brand"] == 4        # a, b, c, e
+    # c's only visible review (b) is positive-recommend: rate pulled below the parent
+    assert tr.loc["c", "hist_brand"] == pytest.approx((0 + HISTORY_K * tr.loc["c", "hist_cat"]) / (1 + HISTORY_K))
+    assert (tr["hist_prod"] == tr["hist_cat"]).all() and (tr["n_prod"] == 0).all()
+    val = data.val.set_index("row_id")
+    assert val.loc["v", "n_brand"] == 2       # day 2: a, b only
+    assert val.loc["w", "n_brand"] == 5       # day 9: all training reviews
+    assert val.loc["w", "hist_global"] == pytest.approx(3 / 5)
+
+
+def test_split_b_history_ignores_labels_from_the_same_or_later_days():
+    """Flip every label dated on/after a cutoff: history of rows before the cutoff must not move."""
+    from types import SimpleNamespace
+    rng = np.random.default_rng(1)
+    n = 500
+    ids = [f"r{i}" for i in range(n)]
+    d = pd.Series(pd.to_datetime("2020-01-01") + pd.to_timedelta(rng.integers(0, 30, n), unit="D"), index=ids)
+    frame = pd.DataFrame({"row_id": ids, "product_family_id": rng.integers(0, 40, n).astype(str),
+                          "secondary_category": rng.choice(["cream", "serum"], n),
+                          "skin_type_clean": rng.choice(["dry", "oily"], n),
+                          "brand_id": rng.integers(0, 6, n), "y_negative": rng.integers(0, 2, n)})
+    cutoff = pd.Timestamp("2020-01-15")
+    later = d.loc[frame.row_id].to_numpy() >= cutoff.to_datetime64()
+    cols = ["hist_cat", "hist_cat_skin", "hist_brand", "n_cat", "n_cat_skin", "n_brand"]
+
+    def build(labels):
+        f = frame.assign(y_negative=labels)
+        return past_only_history_b(SimpleNamespace(protocol="B", train=f.iloc[:400].reset_index(drop=True),
+                                                   val=f.iloc[400:].reset_index(drop=True), test=None), d)
+    y = frame["y_negative"].to_numpy()
+    base, flipped = build(y), build(np.where(later, 1 - y, y))
+    for part in ("train", "val"):
+        b, f = getattr(base, part), getattr(flipped, part)
+        early = (b["row_id"].map(d) < cutoff).to_numpy()
+        assert early.sum() > 20
+        # hist_global falls back to the overall training rate only when nothing is earlier;
+        # compare rows that have earlier reviews (all early rows after day 1)
+        has_past = early & (b["row_id"].map(d) > d.min()).to_numpy()
+        np.testing.assert_allclose(b.loc[has_past, cols].to_numpy(float),
+                                   f.loc[has_past, cols].to_numpy(float), atol=1e-12)

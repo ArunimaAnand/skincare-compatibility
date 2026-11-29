@@ -1,17 +1,21 @@
 # Advanced Modeling
 
-Seven LightGBM configurations compare product metadata (P), skin type (S), history features (H), ingredients (I) and reviewer history (U): P, PS, PSH, PSHI, PSI, PSU, PSHU. Split A evaluates known products chronologically; frozen Split B v1 holds out product families. Settings and the headline model are selected on validation AP. Test is scored once, after settings are frozen.
+Seven LightGBM configurations compare product metadata (P), skin type (S), history features (H), ingredients (I) and reviewer history (U): P, PS, PSH, PSHI, PSI, PSU, PSHU. Split A evaluates known products chronologically; frozen Split B v1 holds out product families. Settings and the headline model are selected on validation AP. Test is scored only after settings are frozen (see Test-set use below).
 
 ## History features
 
 History features are smoothed past dissatisfaction rates (`hist_*`) and the number of reviews behind each rate (`n_*`), with Edith's hierarchy and smoothing (K = 20). Training rows must be built the same way as the validation/test rows the model scores. `load_split` enforces this (`make_history_consistent` in `modeling_data.py`):
 
 - **Split A:** validation/test rows use rates from training reviews, all earlier in time. Each training row uses only reviews from strictly earlier days. Edith's saved training-row values are random out-of-fold rates that include later reviews of the same product, so they are rebuilt. Validation/test values are unchanged.
-- **Split B:** training-row rates come from family folds (4/5 of the training data), evaluation rows from all of it, so `n_*` counts differ in scale. Counts are not used on Split B; rates are kept.
+- **Split B:** families are held out regardless of time, so Edith's saved rates can include training reviews written after the review being predicted. Every Split B row (training, validation, test) is rebuilt from training reviews on strictly earlier days; training rows also exclude their own product family (`past_only_history_b`). Counting all training reviews, the rebuild reproduces Edith's saved evaluation values exactly. Product-level rates equal their category rates (no product reviews on Split B), as in Edith's features. Counts are not used on Split B.
 
 **Reviewer history (U):** each review gets the reviewer's smoothed past non-recommend rate (`rev_rate`, smoothing 5 reviews toward the training rate) and number of earlier training reviews (`rev_n`), from `author_id` (`reviewer_history` in `modeling_data.py`). Every row, on both splits, uses only the reviewer's training reviews from strictly earlier days. Split B training rows also exclude their own product family, because evaluation families never appear in training.
 
-`tests/test_history_features.py` checks that training rows never read their own or later labels, that Split B drops the counts, that Split A evaluation rows come after training, and that reviewer history never uses a label from the same or a later day (including a randomized flip test). On the real data, flipping every label dated on/after a cutoff leaves all earlier rows' reviewer features unchanged, and a model trained on shuffled labels scores the base rate on validation.
+Rows with no earlier reviews at all get the overall training rate, one shared constant (on Split B, 86 first-day rows for history).
+
+`tests/test_history_features.py` checks that training rows never read their own or later labels, that Split B drops the counts, that Split A evaluation rows come after training, and that Split B history and reviewer history never use a label from the same or a later day or (for training rows) the row's own family, including randomized flip tests. On the real data, flipping every label dated on/after a cutoff leaves all earlier rows' history and reviewer features unchanged (apart from the constant fallback), and models trained on shuffled labels, with features rebuilt from them, score about the base rate on validation.
+
+**Test-set use.** Split A test was scored once per model. Split B test was scored more than once while features were corrected, each time after re-selecting on validation: with Edith's original history; with a reviewer history that could see later reviews (PSU 0.286, withdrawn); after making reviewer history past-only (PSU 0.240); and after making product/brand/category history past-only (current results). Each correction applied the same rule (features use only earlier reviews) and came from reviewing how features were built, not from test scores. Superseded outputs are kept outside Git.
 
 ## Run the review notebook
 
@@ -60,22 +64,22 @@ Test AP (base rates 0.187 on A, 0.154 on B):
 |---|---|---|
 | LGBM_P | 0.2390 | 0.2077 |
 | LGBM_PS | 0.2427 | 0.2103 |
-| LGBM_PSH | 0.2748 | 0.2025 |
-| LGBM_PSHI | 0.2699 | 0.1939 |
+| LGBM_PSH | 0.2748 | 0.2094 |
+| LGBM_PSHI | 0.2699 | 0.2066 |
 | LGBM_PSI | 0.2484 | 0.2014 |
-| LGBM_PSU | 0.2805 | **0.2403** (validation-selected on B) |
-| LGBM_PSHU | **0.2966** (validation-selected on A) | 0.2413 |
+| LGBM_PSU | 0.2805 | 0.2403 |
+| LGBM_PSHU | **0.2966** (validation-selected) | **0.2486** (validation-selected) |
 | M1_hist (Hannah) | 0.2478 | n/a |
 | LR_base (Hannah) | 0.2409 | 0.2021 |
 
 - **Split A:** PSHU (ROC-AUC 0.651) is significantly better than PSH (+0.022, 95% CI [+0.016, +0.029]), M1_hist (+0.049, [+0.039, +0.058]) and LR_base (+0.056, [+0.040, +0.071]). Top-10% precision is 35.9% (lift 1.91). Product history (PSH − PS = +0.032) and reviewer history (PSU − PS = +0.038) each help significantly. Adding ingredients to PSH lowers AP slightly (−0.005). Skin type adds a small significant gain over metadata (+0.004).
-- **Split B:** PSU (ROC-AUC 0.627) is significantly better than PS (+0.030, [+0.017, +0.050]) and LR_base (+0.038, [+0.023, +0.060]); top-10% lift 1.98. Without reviewer history, no feature addition is significant on B.
-- **Reviewer gain:** comes entirely from returning reviewers (about a third of test reviews), where AP rises by about +0.09 (A) and +0.08 (B); first-time reviewers score about the same as without it.
+- **Split B:** PSHU (ROC-AUC 0.638) is significantly better than PSH (+0.039, [+0.026, +0.056]) and LR_base (+0.046, [+0.031, +0.067]); top-10% precision 30.2% (lift 1.97). Reviewer history is the main gain (PSU − PS = +0.030, [+0.017, +0.050]); brand/category history adds nothing on its own (PSH − PS = −0.001) but helps first-time reviewers together with reviewer history (0.227 vs 0.215 for PSU).
+- **Reviewer gain:** comes entirely from returning reviewers (about a third of test reviews), where AP rises by about +0.09 on both splits; first-time reviewers gain nothing from it.
 - **Interpretation:** the reviewer's own tendency and the product's track record drive dissatisfaction; skin-type match and ingredients add little.
 - **Learning curves:** Split A PSH and PSHI keep improving on validation until 131 and 86 trees.
 - Ingredient similarity reaches validation AP 0.1988; no test evaluation was run.
 
-MF_author and MF_skin apply to A only. Their reported AP values are 0.2269 and 0.2444. LR_base uses Edith's saved history features; a like-for-like comparison needs it refit with the history construction above. Split B holds out families regardless of time, so its product/brand/category history rates can include later training reviews (reviewer history cannot). Catalog metadata are snapshots. Review rows repeat product information, so intervals resample products (A) or families (B). No clinical or causal claim is made.
+MF_author and MF_skin apply to A only. Their reported AP values are 0.2269 and 0.2444. LR_base uses Edith's saved history features; a like-for-like comparison needs it refit with the history construction above. Split B holds out families regardless of time; its features use only earlier reviews, but the model is still trained on reviews that can postdate evaluated ones. Catalog metadata are snapshots. Review rows repeat product information, so intervals resample products (A) or families (B). No clinical or causal claim is made.
 
 ## Exploratory model-family study
 
