@@ -70,3 +70,43 @@ def test_split_a_rejects_evaluation_rows_before_training():
                   index=[f"r{i}" for i in range(6)])
     with pytest.raises(ValueError, match="after all training rows"):
         make_history_consistent(data, d)
+
+
+def reviewer_data(protocol):
+    from types import SimpleNamespace
+    train = pd.DataFrame({"row_id": ["a", "b", "c", "d", "e"],
+                          "product_family_id": ["f0", "f1", "f2", "f3", "f4"],
+                          "y_negative": [1, 0, 1, 0, 1]})
+    val = pd.DataFrame({"row_id": ["v"], "product_family_id": ["f9"], "y_negative": [0]})
+    return SimpleNamespace(protocol=protocol, train=train, val=val, test=None,
+                           use_reviewer_count=True)
+
+
+AUTHORS = pd.Series(["u1", "u1", "u1", "u2", "u1", "u1"], index=list("abcdev"))
+
+
+def test_reviewer_history_split_a_uses_only_earlier_days():
+    from src.modeling_data import REVIEWER_K, reviewer_history
+    d = days()                                 # a, b on day 1; c, e on day 2; d on day 3
+    out = reviewer_history(reviewer_data("A"), AUTHORS, d).train.set_index("row_id")
+    prior = 3 / 5
+    assert out.loc["a", "rev_n"] == 0 and out.loc["b", "rev_n"] == 0
+    # c and e (u1, day 2) see a and b only: one negative out of two
+    assert out.loc["c", "rev_n"] == 2
+    assert out.loc["c", "rev_rate"] == pytest.approx((1 + REVIEWER_K * prior) / (2 + REVIEWER_K))
+    assert out.loc["d", "rev_n"] == 0          # u2 has no earlier review
+    flipped = reviewer_data("A")
+    flipped.train.loc[flipped.train.row_id == "e", "y_negative"] = 0
+    again = reviewer_history(flipped, AUTHORS, d).train.set_index("row_id")
+    assert again.loc["c", "rev_n"] == out.loc["c", "rev_n"]   # same-day label is never read
+
+
+def test_reviewer_history_split_b_excludes_own_family_and_count():
+    from src.modeling_data import reviewer_history
+    data = reviewer_history(reviewer_data("B"), AUTHORS)
+    out = data.train.set_index("row_id")
+    # each family is its own fold here, so a u1 row sees the other three u1 reviews
+    assert out.loc["a", "rev_n"] == 3 and out.loc["d", "rev_n"] == 0
+    assert not data.use_reviewer_count
+    # evaluation rows use every training review of the reviewer
+    assert data.val.loc[0, "rev_n"] == 4

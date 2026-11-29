@@ -17,10 +17,12 @@ from src.evaluation_plots import plot_calibration, plot_pr_auc_by_skin_type
 
 
 # Each pair isolates one addition, or compares LightGBM with Hannah's strongest baselines
-PAIRS = {"A": [("LGBM_PS", "LGBM_P"), ("LGBM_PSH", "LGBM_PS"), ("LGBM_PSHI", "LGBM_PSH"),
-               ("LGBM_PSI", "LGBM_PS"), ("LGBM_PSH", "M1_hist"), ("LGBM_PSH", "LR_base")],
-         "B": [("LGBM_PS", "LGBM_P"), ("LGBM_PSH", "LGBM_PS"), ("LGBM_PSHI", "LGBM_PSH"),
-               ("LGBM_PSI", "LGBM_PS"), ("LGBM_PSH", "LR_base"), ("LGBM_PS", "LR_base")]}
+PAIRS = {"A": [("LGBM_PS", "LGBM_P"), ("LGBM_PSH", "LGBM_PS"), ("LGBM_PSU", "LGBM_PS"),
+               ("LGBM_PSHU", "LGBM_PSH"), ("LGBM_PSHI", "LGBM_PSH"), ("LGBM_PSI", "LGBM_PS"),
+               ("LGBM_PSHU", "M1_hist"), ("LGBM_PSHU", "LR_base")],
+         "B": [("LGBM_PS", "LGBM_P"), ("LGBM_PSH", "LGBM_PS"), ("LGBM_PSU", "LGBM_PS"),
+               ("LGBM_PSHU", "LGBM_PSH"), ("LGBM_PSHI", "LGBM_PSH"), ("LGBM_PSI", "LGBM_PS"),
+               ("LGBM_PSHU", "LR_base")]}
 
 
 def make_report(base, runs, repeats=300, output=None, choices=None):

@@ -8,12 +8,11 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import average_precision_score
 
-from src.modeling_data import load_split
+from src.modeling_data import FEATURE_SETS, load_split
 from src.advanced_modeling import fit_final, fit_validation
 from src.evaluation import evaluate
 
 
-FEATURE_SETS = ("P", "PS", "PSH", "PSHI", "PSI")
 
 
 def selected_feature_set(choices, protocol):

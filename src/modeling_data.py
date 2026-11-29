@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 from sklearn.impute import SimpleImputer
+from sklearn.model_selection import GroupKFold
 from sklearn.preprocessing import OneHotEncoder
 
 
@@ -19,6 +20,9 @@ COUNTS = ["n_cat", "n_cat_skin", "n_brand", "n_prod", "n_prod_skin"]
 EXPECTED = {"A": {"train": 636462, "val": 83461, "test": 65890},
             "B": {"train": 644186, "val": 127641, "test": 137714}}
 INGREDIENT_COLUMNS = {"A": 483, "B": 504}
+FEATURE_SETS = ("P", "PS", "PSH", "PSHI", "PSI", "PSU", "PSHU")
+REVIEWER = ["rev_rate", "rev_n"]
+REVIEWER_K = 5      # smoothing toward the training non-recommend rate, in reviews
 
 # Same smoothing strength and hierarchy as Edith's features_A/B (data_cleaning.ipynb, Step 5b)
 HISTORY_K = 20
@@ -40,6 +44,7 @@ class SplitData:
     metadata_categories: list[str]
     metadata_numeric: list[str]
     use_history_counts: bool = True
+    use_reviewer_count: bool = True
 
 
 def past_only_history(train, days, k=HISTORY_K):
@@ -101,6 +106,54 @@ def make_history_consistent(data, days=None):
         data.train = past_only_history(data.train, days)
     else:
         data.use_history_counts = False
+    return data
+
+
+def reviewer_history(data, authors, days=None, k=REVIEWER_K):
+    """Add each reviewer's smoothed past non-recommend rate (rev_rate) and review count (rev_n).
+
+    Evaluation rows use all of the reviewer's training reviews. Training rows are built the same
+    way as the history features, so they never see their own label:
+      Split A: only the reviewer's reviews from strictly earlier days.
+      Split B: only the reviewer's reviews in other product-family folds (5 folds); the count
+      is not used because its scale differs from evaluation rows.
+    Reviewers with no usable reviews get the training rate."""
+    train = data.train
+    author = train["row_id"].map(authors)
+    if author.isna().any():
+        raise ValueError("missing reviewer for a training row")
+    y = train["y_negative"].to_numpy(dtype=float)
+    prior = y.mean()
+    if data.protocol == "A":
+        if days is None:
+            raise ValueError("Split A reviewer history needs review dates")
+        frame = pd.DataFrame({"author": author.to_numpy(), "day": train["row_id"].map(days).to_numpy(), "y": y})
+        g = frame.groupby(["author", "day"], sort=True)["y"].agg(neg="sum", n="size").reset_index()
+        g["neg_prior"] = g.groupby("author")["neg"].cumsum() - g["neg"]
+        g["n_prior"] = g.groupby("author")["n"].cumsum() - g["n"]
+        m = frame.merge(g, on=["author", "day"], how="left", validate="many_to_one")
+        neg, n = m["neg_prior"].to_numpy(float), m["n_prior"].to_numpy(float)
+    else:
+        neg, n = np.zeros(len(train)), np.zeros(len(train))
+        folds = GroupKFold(n_splits=5).split(train, groups=train["product_family_id"])
+        for fit_idx, score_idx in folds:
+            stats = pd.DataFrame({"author": author.iloc[fit_idx].to_numpy(), "y": y[fit_idx]}
+                                 ).groupby("author")["y"].agg(["sum", "size"])
+            a = author.iloc[score_idx]
+            neg[score_idx] = a.map(stats["sum"]).fillna(0).to_numpy()
+            n[score_idx] = a.map(stats["size"]).fillna(0).to_numpy()
+        data.use_reviewer_count = False
+    data.train = train.assign(rev_rate=(neg + k * prior) / (n + k), rev_n=n)
+    totals = pd.DataFrame({"author": author.to_numpy(), "y": y}).groupby("author")["y"].agg(["sum", "size"])
+    for part in ("val", "test"):
+        frame = getattr(data, part)
+        if frame is None or not len(frame):
+            continue
+        a = frame["row_id"].map(authors)
+        if a.isna().any():
+            raise ValueError(f"missing reviewer for a {part} row")
+        s, c = a.map(totals["sum"]).fillna(0).to_numpy(), a.map(totals["size"]).fillna(0).to_numpy()
+        setattr(data, part, frame.assign(rev_rate=(s + k * prior) / (c + k), rev_n=c))
     return data
 
 
@@ -204,12 +257,11 @@ def load_split(base, protocol, with_ingredients=False, check_counts=True):
     """Read only the necessary columns from CSE258/data/clean and CSE258/results.
     History features are made consistent between training and evaluation rows."""
     data = _load_split(base, protocol, with_ingredients, check_counts)
-    days = None
-    if protocol == "A":
-        days = pd.read_parquet(Path(base) / "data" / "clean" / "reviews_clean.parquet",
-                               columns=["row_id", "submission_time"]
-                               ).set_index("row_id")["submission_time"].dt.normalize()
-    return make_history_consistent(data, days)
+    reviews = pd.read_parquet(Path(base) / "data" / "clean" / "reviews_clean.parquet",
+                              columns=["row_id", "author_id", "submission_time"]).set_index("row_id")
+    days = reviews["submission_time"].dt.normalize() if protocol == "A" else None
+    data = make_history_consistent(data, days)
+    return reviewer_history(data, reviews["author_id"], days)
 
 
 def _load_split(base, protocol, with_ingredients=False, check_counts=True):
@@ -232,7 +284,7 @@ class Design:
     """Sparse feature builder. Fit category and numeric fills on train rows only."""
 
     def __init__(self, data, features):
-        if features not in {"P", "PS", "PSH", "PSHI", "PSI"}:
+        if features not in FEATURE_SETS:
             raise ValueError("unknown ablation")
         if "I" in features and data.ingredients is None:
             raise ValueError("ingredient table required")
@@ -244,6 +296,9 @@ class Design:
         self.counts = COUNTS if getattr(data, "use_history_counts", True) else []
         if "H" in features:
             self.nums += HISTORY + ["log1p_" + c for c in self.counts]
+        self.reviewer = ["rev_rate"] + (["log1p_rev_n"] if getattr(data, "use_reviewer_count", True) else [])
+        if "U" in features:
+            self.nums += self.reviewer
 
     def _values(self, df):
         num = df[self.data.metadata_numeric].astype(float).copy()
@@ -261,6 +316,9 @@ class Design:
             num[HISTORY] = df[HISTORY].astype(float)
             for c in self.counts:
                 num["log1p_" + c] = np.log1p(df[c].astype(float))
+        if "U" in self.features:
+            num["rev_rate"] = df["rev_rate"].astype(float)
+            num["log1p_rev_n"] = np.log1p(df["rev_n"].astype(float))
         cat = df[self.cats].fillna("unknown").astype(str)
         return cat, num[self.nums]
 

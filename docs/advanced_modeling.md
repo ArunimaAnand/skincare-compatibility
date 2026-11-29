@@ -1,6 +1,6 @@
 # Advanced Modeling
 
-Five LightGBM configurations compare product metadata (P), skin type (S), history features (H), and ingredients (I): P, PS, PSH, PSHI, PSI. Split A evaluates known products chronologically; frozen Split B v1 holds out product families. Settings and the headline model are selected on validation AP. Test is scored once, after settings are frozen.
+Seven LightGBM configurations compare product metadata (P), skin type (S), history features (H), ingredients (I) and reviewer history (U): P, PS, PSH, PSHI, PSI, PSU, PSHU. Split A evaluates known products chronologically; frozen Split B v1 holds out product families. Settings and the headline model are selected on validation AP. Test is scored once, after settings are frozen.
 
 ## History features
 
@@ -9,7 +9,9 @@ History features are smoothed past dissatisfaction rates (`hist_*`) and the numb
 - **Split A:** validation/test rows use rates from training reviews, all earlier in time. Each training row uses only reviews from strictly earlier days. Edith's saved training-row values are random out-of-fold rates that include later reviews of the same product, so they are rebuilt. Validation/test values are unchanged.
 - **Split B:** training-row rates come from family folds (4/5 of the training data), evaluation rows from all of it, so `n_*` counts differ in scale. Counts are not used on Split B; rates are kept.
 
-`tests/test_history_features.py` checks that training rows never read their own or later labels, that Split B drops the counts, and that Split A evaluation rows come after training.
+**Reviewer history (U):** each review gets the reviewer's smoothed past non-recommend rate (`rev_rate`, smoothing 5 reviews toward the training rate) and number of training reviews (`rev_n`), from `author_id` (`reviewer_history` in `modeling_data.py`). Validation/test rows use all of the reviewer's training reviews. Training rows use only the reviewer's reviews from strictly earlier days on Split A, and only reviews in other product-family folds on Split B (count not used). Split B ignores time by design: for test reviews whose reviewer appears in training (61.5%), 47% of that reviewer's training reviews were written later. Split B reviewer results therefore mean "known reviewer, new product", not a strictly forward-in-time deployment.
+
+`tests/test_history_features.py` checks that training rows never read their own or later labels, that Split B drops the counts, that Split A evaluation rows come after training, and that reviewer history never reads a training row's own label.
 
 ## Run the review notebook
 
@@ -19,8 +21,8 @@ Required input layout:
 
 - `data/clean/`: reviews_clean.parquet, products_clean.parquet, features_A.parquet, features_B.parquet, split_A.csv, split_B.csv, split_B_products.csv
 - `results/`: ingredients_protocolA.csv, ingredients_protocolB.csv, baseline prediction CSVs named pred_MODEL_PROTOCOL.csv
-- `validation/`: A/B JSON choices for all five feature configurations
-- `candidate_final/`: all ten LightGBM prediction CSVs; `report/` with test_metrics.csv, cluster_bootstrap.csv and figures/calibration_A/B.png, figures/skin_type_A/B.png
+- `validation/`: A/B JSON choices for all seven feature configurations
+- `candidate_final/`: all fourteen LightGBM prediction CSVs; `report/` with test_metrics.csv, cluster_bootstrap.csv and figures/calibration_A/B.png, figures/skin_type_A/B.png
 - `followup/`: followup_metrics.csv, followup_skin_types.csv, ingredient_similarity_validation_B.csv, pr_curve_A/B.png, risk_deciles_A/B.png, history_learning_curves_A.png
 - `development_study/`: outputs of the exploratory study below
 
@@ -29,8 +31,8 @@ Required input layout:
 Commands from the repository root:
 
 ```sh
-python -m src.modeling_experiments --base "$CSE258_BASE" --protocol A --features P PS PSH PSHI PSI --stage validation --output "$CSE258_BASE/validation"
-python -m src.modeling_experiments --base "$CSE258_BASE" --protocol A --features P PS PSH PSHI PSI --stage final --choices "$CSE258_BASE/validation" --output "$CSE258_BASE/candidate_final"
+python -m src.modeling_experiments --base "$CSE258_BASE" --protocol A --features P PS PSH PSHI PSI PSU PSHU --stage validation --output "$CSE258_BASE/validation"
+python -m src.modeling_experiments --base "$CSE258_BASE" --protocol A --features P PS PSH PSHI PSI PSU PSHU --stage final --choices "$CSE258_BASE/validation" --output "$CSE258_BASE/candidate_final"
 # repeat both for --protocol B
 python -m src.modeling_evaluation --base "$CSE258_BASE" --runs "$CSE258_BASE/candidate_final" --repeats 500
 python -m src.modeling_followup --base "$CSE258_BASE" --output "$CSE258_BASE/followup"
@@ -39,7 +41,7 @@ python -m src.modeling_diagnostics --base "$CSE258_BASE" --output "$CSE258_BASE/
 
 ## Code and checks
 
-- modeling_data.py validates frozen counts, joins, partitions, and family separation; builds consistent history features; fits feature transformations on training rows
+- modeling_data.py validates frozen counts, joins, partitions, and family separation; builds consistent history and reviewer-history features; fits feature transformations on training rows
 - advanced_modeling.py defines the validation search and the refit at the chosen tree count
 - modeling_experiments.py runs explicitly requested training stages, picks the validation-best feature set, and aligns predictions by row ID
 - modeling_evaluation.py scores saved test predictions, runs paired cluster bootstraps and draws calibration/skin-type figures; it never overwrites an existing report
@@ -58,18 +60,21 @@ Test AP (base rates 0.187 on A, 0.154 on B):
 |---|---|---|
 | LGBM_P | 0.2390 | 0.2077 |
 | LGBM_PS | 0.2427 | 0.2103 |
-| **LGBM_PSH** (validation-selected on both splits) | **0.2748** | 0.2025 |
+| LGBM_PSH | 0.2748 | 0.2025 |
 | LGBM_PSHI | 0.2699 | 0.1939 |
 | LGBM_PSI | 0.2484 | 0.2014 |
+| LGBM_PSU | 0.2805 | 0.2834 |
+| **LGBM_PSHU** (validation-selected on both splits) | **0.2966** | **0.2860** |
 | M1_hist (Hannah) | 0.2478 | n/a |
 | LR_base (Hannah) | 0.2409 | 0.2021 |
 
-- **Split A:** PSH is significantly better than PS (+0.032, 95% CI [+0.019, +0.044]), M1_hist (+0.027, [+0.016, +0.038]) and LR_base (+0.034, [+0.016, +0.050]). Top-10% precision is 32.4% (lift 1.73). Adding ingredients to PSH lowers AP slightly (−0.005, [−0.010, −0.001]). Skin type adds a small significant gain over metadata (+0.004, [+0.001, +0.007]).
-- **Split B:** PSH (0.2025) is not significantly different from PS or LR_base; no feature addition is significant. For unseen products, brand- and category-level history adds little beyond brand and category features.
+- **Split A:** PSHU (ROC-AUC 0.651) is significantly better than PSH (+0.022, 95% CI [+0.016, +0.029]), M1_hist (+0.049, [+0.039, +0.058]) and LR_base (+0.056, [+0.040, +0.071]). Top-10% precision is 35.9% (lift 1.91). Product history (PSH − PS = +0.032) and reviewer history (PSU − PS = +0.038) each help significantly. Adding ingredients to PSH lowers AP slightly (−0.005). Skin type adds a small significant gain over metadata (+0.004).
+- **Split B:** PSHU (ROC-AUC 0.680) is significantly better than PSH (+0.083, [+0.063, +0.110]) and LR_base (+0.084, [+0.065, +0.112]); top-10% lift 2.31. Subject to the time caveat above. Without reviewer history, no feature addition is significant on B.
+- **Interpretation:** the reviewer's own tendency and the product's track record drive dissatisfaction; skin-type match and ingredients add little.
 - **Learning curves:** Split A PSH and PSHI keep improving on validation until 131 and 86 trees.
 - Ingredient similarity reaches validation AP 0.1988; no test evaluation was run.
 
-MF_author and MF_skin apply to A only. Their reported AP values are 0.2269 and 0.2444. LR_base uses Edith's saved history features; a like-for-like comparison needs it refit with the history construction above. Catalog metadata are snapshots. Review rows repeat product information, so intervals resample products (A) or families (B). No clinical, causal or significant-superiority claim is made beyond the intervals reported.
+MF_author and MF_skin apply to A only. Their reported AP values are 0.2269 and 0.2444. LR_base uses Edith's saved history features; a like-for-like comparison needs it refit with the history construction above. Catalog metadata are snapshots. Review rows repeat product information, so intervals resample products (A) or families (B). No clinical or causal claim is made.
 
 ## Exploratory model-family study
 
