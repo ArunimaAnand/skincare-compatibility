@@ -20,7 +20,7 @@ Read README.md and the three plans under docs/ before proposing changes. The ori
 - Predict reported non-recommendation, without clinical or causal claims
 - Map explicit recommendation labels only; audit missing and invalid values
 - Exclude a review's own rating, text and post-review feedback from predictors
-- Keep chronological known-product and product-group cold-start evaluations separate
+- Keep known-product and new-product evaluations separate; both are chronological
 - Fit transforms on training data only; history and reviewer features use only training reviews from strictly earlier days
 - Freeze comparable evaluation rows and select model settings using validation only
 - Prioritize average precision, calibration and subgroup reporting, subject to group agreement

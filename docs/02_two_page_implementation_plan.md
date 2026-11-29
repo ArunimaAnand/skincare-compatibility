@@ -40,7 +40,7 @@ flowchart LR
 
 **Protocol A / known products (chronological):** Sort by `submission_time`; roughly 70% train, 15% val, 15% test by time, recording cutoffs. For *known-product* headline results, restrict test observations to products appearing in training; show how many are excluded. Train-only product averages/target encodings. Product-level target encodings use only training reviews from strictly earlier days, for every row. No future information from validation or test.
 
-**Protocol B / product cold start (group holdout):** Split **product IDs** approximately 70/15/15 into train/val/test, ideally stratifying by product category where practical. Every review for a product follows its product. Assert zero product ID overlap across sets. Fit text vocabulary/encoders using training products only. No product-history rates are available for test products; historical baselines must use a global/category fallback.
+**Protocol B / new-product cold start (by time):** Same dates as protocol A; validation and test score only product families with no training reviews (products launched after the training period). Assert no family overlap and that all training reviews come first. Fit text vocabulary/encoders using training products only. No product-history rates are available for test products; historical baselines must use a global/category fallback.
 
 Use deterministic random seeds, saved manifests (`row_id, split`) and tests. **Do not** tune on either test set. The two protocols answer different research questions and must never be pooled.
 

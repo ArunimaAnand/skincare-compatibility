@@ -7,7 +7,7 @@
 ```mermaid
 flowchart LR
     A["Clean review table<br/>Stable row_id + explicit labels"] --> B["A · Chronological split<br/>Known-product test subset"]
-    A --> C["B · Product-group split<br/>No product overlap"]
+    A --> C["B · New products, by time<br/>No family overlap"]
     B --> D["Fit within protocol A<br/>Train-only transforms"]
     C --> E["Fit within protocol B<br/>Train-only transforms"]
     D --> F["Validation selection<br/>Then fixed test evaluation"]
@@ -64,9 +64,9 @@ Sort by parsed review submission time; create a prospective chronological train/
 
 Potential risk: sorting all reviews may leave too few negative labels or known products in one interval. Do the audit before fixing proportions and report the decision.
 
-### B. Product-group cold-start holdout
+### B. New-product cold start (by time)
 
-Split unique product IDs into train/validation/test partitions (~70/15/15, stratify by category/product review volume if feasible without outcome-based bias). Entire product groups travel together, so there are **zero product-ID intersections**. Save `cold_start_manifest.csv` with `row_id`, `product_id`, `split`, plus metadata and checks. Reviewers may overlap across groups, but core model uses skin type rather than author ID. Learn ingredients and all other preprocessing from TRAIN products only. Cold-test has no product historical outcomes, so use global/category fallback for history-based methods and document coverage. Compare ingredient ablations across identical rows, fitting on same product groups.
+Use the same dates as protocol A: train on the oldest 70% of reviews; validate and test on the next periods, scoring only **product families with no training reviews** (products launched after the training period). Families, not products, are the unit, so a mini never sits on the other side of its full size, and no training review is written after an evaluated one. Saved as `split_B.csv` (`row_id`, `split`, `family_in_train`) and `split_B_products.csv`. Reviewers may overlap across groups, but core model uses skin type rather than author ID. Learn ingredients and all other preprocessing from TRAIN products only. Cold-test has no product historical outcomes, so use global/category fallback for history-based methods and document coverage. Compare ingredient ablations across identical rows, fitting on same product groups.
 
 **Critical:** don't compute category×skin type target means across all reviews then join; that is label leakage. Use training labels only.
 

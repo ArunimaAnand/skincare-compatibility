@@ -23,25 +23,25 @@ A review's own rating, text and helpfulness would reveal information unavailable
 
 1. **Does skin type help?** Compare product metadata alone with the same model including skin type
 2. **Do ingredients help?** Add ingredient features while holding the model family and evaluation rows fixed
-3. **Does the approach work for unseen products?** Test on entire products excluded from training
+3. **Does the approach work for new products?** Test on product families launched after the training period
 
 ```mermaid
 flowchart LR
     A["Product metadata<br/>Brand · category · price"] --> B["Add skin type<br/>Does reviewer context help?"]
     B --> C["Add ingredients<br/>Does formulation information help?"]
-    C --> D["Compare predictions<br/>Known and unseen products"]
+    C --> D["Compare predictions<br/>Known and new products"]
     classDef default fill:#F9EFF2,stroke:#BE99A5,color:#49343D,stroke-width:1px;
     linkStyle default stroke:#BE99A5,stroke-width:1.5px;
 ```
 
 ## Study design
 
-The data audit is done, and there are two separate evaluation protocols. **Known-product evaluation** uses chronological splits and evaluates products with training history. **Unseen-product evaluation** holds out entire product IDs, with no product overlap between training, validation and test.
+The data audit is done, and there are two separate evaluation protocols. **Known-product evaluation** uses chronological splits and evaluates products with training history. **New-product evaluation** uses the same dates and scores product families with no training reviews, i.e. products launched after the training period. Both protocols train only on reviews written before everything they are scored on.
 
 ```mermaid
 flowchart LR
     A["Catalog + reviews"] --> B["Audit and join<br/>Labels · missingness · duplicates"]
-    B --> C["Freeze splits<br/>Known / unseen products"]
+    B --> C["Freeze splits<br/>Known / new products, by time"]
     C --> D["Fit and compare<br/>Baselines + feature ablations"]
     D --> E["Evaluate separately<br/>Accuracy of probabilities + ranking"]
     classDef default fill:#F9EFF2,stroke:#BE99A5,color:#49343D,stroke-width:1px;
@@ -53,7 +53,7 @@ flowchart LR
 - **Evaluation.** Prioritize average precision for non-recommendation, alongside ROC-AUC, Brier score, calibration and skin-type subgroup results
 - **Fair comparison.** Fit transformations using training data only, select settings using validation, and evaluate all comparable models on identical test rows
 
-Historical models will need a declared fallback for unseen products. The study is limited to people who wrote reviews, and product metadata is a catalog snapshot. Any results will need to acknowledge these limitations.
+History features for new products fall back to category-level rates. The study is limited to people who wrote reviews, and product metadata is a catalog snapshot. Any results will need to acknowledge these limitations.
 
 ## Dataset
 
