@@ -1,6 +1,6 @@
 # Skincare Mismatch — Data Dictionary
 
-Built by `data_cleaning.ipynb` (Edith). Files live in the shared Drive folder `CSE258/data/clean/`.
+Built by `data_cleaning.ipynb` (Edith). Files live in the shared Drive folder `CSE258/final/data/clean/`.
 Rows: 909,541 reviews · 2,261 products · 2,044 product families.
 
 ## Rules for every model
@@ -8,7 +8,7 @@ Rows: 909,541 reviews · 2,261 products · 2,044 product families.
 2. **Never use as inputs:** the review's own `rating`, `review_title`, `review_text`, `helpfulness`, feedback counts, or `is_recommended` (they contain the answer). They are kept for EDA only.
 3. **History rates** come only from `features_A` / `features_B` (training labels from strictly earlier days only). Do not compute your own from the full data.
 4. **Split A results:** score only validation/test rows with `product_in_train == True`, and report how many were dropped.
-5. **Split B** is grouped by `product_family_id`; never move a product between sets. Version v1 — rebuilt only after an ingredient-parser change, and announced when it is.
+5. **Split B results:** score only validation/test rows with `family_in_train == False` (new products), train on all training rows. Version v2: same dates as Split A.
 
 ## Files
 | File | One row per | Join key |
@@ -60,7 +60,7 @@ Removed on purpose: catalog `rating`, `reviews`, `loves_count` (snapshot aggrega
 | `split` | `train` / `val` / `test` |
 | `product_in_train` (Split A only) | the product has at least one training review; score only `True` rows |
 
-Split A: by review date, 70/15/15 of reviews. Split B: by product family, stratified by category x review-volume tier (seed 42), about 70/15/15 of families.
+Split A: by review date, 70/15/15 of reviews; validation/test rows of products with training reviews (`product_in_train`). Split B: the same dates and training rows; validation/test rows of product families with no training reviews (`family_in_train == False`), i.e. products launched after the training period.
 
 ## features_A / features_B
 | Column | Meaning |
