@@ -1,3 +1,3 @@
 # Presentation
 
-Slides and the presentation outline go here. The results to present are in the README and [docs/advanced_modeling.md](../docs/advanced_modeling.md); every figure comes from a notebook in `notebooks/`. Check requirements against the assignment brief before recording.
+[`Beyond_Star_Ratings_final.pptx`](Beyond_Star_Ratings_final.pptx) is the final deck (also in the team Drive folder `CSE258/Presentation`). Every number in it comes from [`submission/final_workbook.ipynb`](../submission/final_workbook.ipynb); the full tables are in the README and [docs/advanced_modeling.md](../docs/advanced_modeling.md).

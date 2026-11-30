@@ -89,6 +89,10 @@ def _same_keys(left, right, name):
         raise ValueError(f"{name} row_id values do not match reviews")
 
 
+# Product columns built from post-launch community reception (2023 snapshot): never model inputs
+LEAKY_PRODUCT_COLUMNS = ("hl_community_favorite",)
+
+
 def assemble(reviews, products, split, history, protocol, ingredients=None,
              split_products=None, check_counts=False):
     """Join the shared files without changing Edith's rows or split assignments.
@@ -109,6 +113,9 @@ def assemble(reviews, products, split, history, protocol, ingredients=None,
         raise ValueError("y_negative must contain explicit 0/1 labels")
     if products["product_id"].isna().any():
         raise ValueError("missing product_id")
+    leaky = [c for c in LEAKY_PRODUCT_COLUMNS if c in products]
+    if leaky:
+        raise ValueError(f"products_clean has leaky columns {leaky}; rebuild it with the current data_cleaning notebook")
     if ingredients is not None:
         _unique_key(ingredients, "product_id", "ingredients")
         cols = [c for c in ingredients if c.startswith("ingr_")]

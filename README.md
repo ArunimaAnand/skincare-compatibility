@@ -4,7 +4,7 @@
 
 A product's average rating combines experiences from many different people. A moisturizer that works well for one reviewer may disappoint another. This project asks what predicts **non-recommendation**: product information (brand, category, price), the reviewer's skin type, the product's ingredients, the product's track record, and the reviewer's own history.
 
-This is a CSE 258 group project. Data cleaning, EDA, ingredient features, baselines and the LightGBM ablations are implemented and tested, and the pipeline below reproduces every result from the raw files. **Main finding:** the reviewer's own past reviews and the product's track record carry most of the signal; skin type and ingredients add little.
+This is a CSE 258 group project. Data cleaning, EDA, ingredient features, baselines and the LightGBM ablations are implemented and tested, and the pipeline below reproduces every result from the raw files. **The graded notebook is [`submission/final_workbook.ipynb`](submission/final_workbook.ipynb)** (executed end to end, with `workbook.html` as its readable export); the slides are in [`presentation/`](presentation/). **Main finding:** the reviewer's own past reviews and the product's track record carry most of the signal; skin type and ingredients add little.
 
 ## What we predict
 
@@ -65,14 +65,17 @@ Test average precision (base rates: 0.187 on Split A, 0.101 on Split B). Every c
 | Model | Split A (known products) | Split B (new products) |
 | --- | --- | --- |
 | M0 (training rate) | 0.187 | 0.101 |
-| Logistic regression, best on validation | 0.260 | 0.129 |
+| Logistic regression (LR_base) | 0.260 | 0.126 |
 | Matrix factorization (reviewer × product) | 0.261 | n/a |
-| LightGBM PSH (product history) | 0.275 | 0.139 |
-| **LightGBM PSHU (selected)** | **0.297** | **0.184** |
+| LightGBM PSH (product history) | 0.272 | 0.138 |
+| **LightGBM PSHU (selected)** | **0.295** | **0.182** |
 
-- PSHU beats every baseline significantly on both splits (Split A: +0.036 over logistic regression; Split B: +0.055)
+- PSHU beats every baseline significantly on both splits (Split A: +0.035 over logistic regression; Split B: +0.056)
 - Reviewer history is the largest gain, and it comes from returning reviewers
-- Skin type adds a small gain on Split A only; ingredients add nothing significant on either split
+- Skin type adds nothing significant; ingredients help known products only when product history is absent, and add nothing for new products
+- The "Community Favorite" highlight is excluded: Sephora awards it from community reception after launch, so it would leak later reviews
+- A CatBoost study (validation only, Section 4.9 of the workbook) did not beat LightGBM on either split, so the booster is not the bottleneck
+- Logistic regression with ingredients is unstable on Split B: its validation choice between C = 0.01 and C = 1.0 is within 0.001 AP, and the submitted run picks C = 1.0 (test AP 0.123). Other machines can pick C = 0.01 (test AP 0.130). Apart from this and the validation-only CatBoost study, every result reproduces exactly across machines
 
 Full tables: [docs/advanced_modeling.md](docs/advanced_modeling.md). New products fall back to category-level history. The study is limited to people who wrote reviews, product metadata is a catalog snapshot, and no clinical or causal claim is made.
 
@@ -98,7 +101,7 @@ The `.gz` files can also be decompressed locally to ordinary CSVs. Keep generate
 
 ## Pipeline and structure
 
-Run in this order. Notebooks read and write the shared Google Drive folder `CSE258/final` (set `CSE258_BASE` to it when running outside Colab); generated data and predictions stay out of Git.
+Run in this order. Notebooks read and write the shared Google Drive folder `CSE258/final` (layout below; set `CSE258_BASE` to it when running outside Colab). Generated data and predictions stay out of Git.
 
 | Step | Owner | Code | Produces |
 | --- | --- | --- | --- |
@@ -107,6 +110,7 @@ Run in this order. Notebooks read and write the shared Google Drive folder `CSE2
 | 3. EDA | Edith | [`notebooks/eda.ipynb`](notebooks/eda.ipynb) | figures and key numbers |
 | 4. Baselines (M0, M1, logistic regression, MF) | Hannah | [`notebooks/baselines_hannah.ipynb`](notebooks/baselines_hannah.ipynb), [`notebooks/mf_baseline_hannah.ipynb`](notebooks/mf_baseline_hannah.ipynb), `src/mf_baseline.py` | `results/baselines_results.csv`, baseline predictions |
 | 5. LightGBM ablations and evaluation | Arunima | [`notebooks/advanced_modeling.ipynb`](notebooks/advanced_modeling.ipynb), `src/modeling_*.py`, [docs](docs/advanced_modeling.md) | validation choices, test predictions, report |
+| 6. Final workbook (everything above in one run) | Hannah (with the team) | [`submission/final_workbook.ipynb`](submission/final_workbook.ipynb) | the graded notebook and `workbook.html` |
 
 Shared code: `src/evaluation.py` and `src/evaluation_plots.py` (Brianna) score and plot every model the same way. History and reviewer features use only training reviews from strictly earlier days, for every row. Settings are chosen on validation only.
 
@@ -117,6 +121,19 @@ Tests: `python -m pytest -q` from the repository root.
 | [One-page plan](docs/01_one_page_plan.md) | Problem and research questions (original plan) |
 | [Implementation plan](docs/02_two_page_implementation_plan.md) | Build sequence (original plan) |
 | [Technical specification](docs/03_full_technical_spec.md) | Data contracts, evaluation design and leakage rules |
-| `presentation/` · `submission/` | Course deliverables |
+| [`submission/`](submission/) | Graded notebook (`final_workbook.ipynb`, `workbook.html`) |
+| [`presentation/`](presentation/) | Final slides |
 
 Use focused branches and reviewed pull requests; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Shared Google Drive folder
+
+Generated data and results live in the team Drive folder `CSE258`, not in Git:
+
+| Folder | Contents |
+| --- | --- |
+| `Submission/` | The submitted notebook and its HTML export |
+| `final/` | Outputs of the final run, laid out as `CSE258_BASE` expects: `data/clean/`, `results/` (baselines), `validation/`, `candidate_final/` (LightGBM predictions and `report/`), `followup/`, `development_study/` (CatBoost summaries), `figures/`. The code is this repository |
+| `data/` | The six raw `.csv.gz` files (the same files as `data/` here) |
+| `Presentation/` | Final slides |
+| `Archive/` | Earlier drafts and results from before the Community Favorite fix, kept for reference |
