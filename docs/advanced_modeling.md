@@ -102,7 +102,7 @@ CatBoost reference: https://catboost.ai/docs/en/concepts/loss-functions-classifi
 
 **Study outcome (validation only):**
 
-The validation-selected ablation models remain the best options. CatBoost PS reaches validation AP 0.2610 on A and 0.1161 on B; the best tuned LightGBM PS reaches 0.2602 and 0.1098. Against the ablation PS model, CatBoost differs by −0.0076 on A (paired product-bootstrap interval about [−0.019, +0.006]) and +0.0110 on B ([−0.007, +0.032]). Neither establishes an improvement.
+The validation-selected ablation models remain the best options. In the workbook run (Section 4.9 of `submission/final_workbook.ipynb`), CatBoost PS reaches validation AP 0.2585 on A and 0.1120 on B; the best tuned LightGBM PS reaches 0.2602 and 0.1098. Against the ablation PS model (0.2686 and 0.1051), CatBoost differs by −0.0101 on A (paired product-bootstrap interval [−0.022, +0.006]) and +0.0069 on B ([−0.005, +0.021]). Neither establishes an improvement. CatBoost is not bit-reproducible across CPUs: an earlier run of the same code on another machine gave 0.2610 and 0.1161 (−0.0076 and +0.0110 against the ablation model, also not significant). The LightGBM numbers are identical across machines, and the conclusion (no reliable gain from switching booster) does not change.
 
 With past-only history, the eight regularized Split A PSH settings reach validation AP 0.2778–0.2851. The best is +0.0029 above the ablation PSH model (0.2822), with interval [−0.002, +0.008], so stronger regularization does not change the conclusion. These settings use 110–200 trees, several at or near the 200-tree ceiling.
 

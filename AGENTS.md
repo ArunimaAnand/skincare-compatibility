@@ -2,7 +2,7 @@
 
 ## Current scope
 
-Data cleaning, EDA, ingredient features, baselines and LightGBM ablations are implemented; README.md lists the pipeline order and owners. Do not present individual choices, roles or dates as group decisions.
+Data cleaning, EDA, ingredient features, baselines and LightGBM ablations are implemented; README.md lists the pipeline order and owners. The graded notebook is submission/final_workbook.ipynb and the final slides are in presentation/. Do not present individual choices, roles or dates as group decisions.
 
 Read README.md, docs/advanced_modeling.md and notebooks/DATA_DICTIONARY.md before proposing changes. The plans under docs/ were written before implementation; where they differ from the code, the code is current. Verify official requirements against the assignment brief and Gradescope before preparing submission artifacts.
 
