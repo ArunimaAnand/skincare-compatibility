@@ -56,30 +56,31 @@ Run `python -m pytest -q`.
 
 ## Findings
 
-Test AP (base rates 0.187 on A, 0.101 on B):
+Test AP (base rates 0.187 on A, 0.101 on B), after removing the leaky "Community Favorite" tag (Nov 29; see `notebooks/DATA_DICTIONARY.md`):
 
 | Model | Split A | Split B |
 |---|---|---|
-| LGBM_P | 0.2390 | 0.1255 |
-| LGBM_PS | 0.2427 | 0.1144 |
-| LGBM_PSH | 0.2748 | 0.1389 |
-| LGBM_PSHI | 0.2699 | 0.1336 |
-| LGBM_PSI | 0.2484 | 0.1292 |
-| LGBM_PSU | 0.2805 | 0.1820 |
-| LGBM_PSHU | **0.2966** (validation-selected) | **0.1838** (validation-selected) |
+| LGBM_P | 0.2422 | 0.1324 |
+| LGBM_PS | 0.2421 | 0.1251 |
+| LGBM_PSH | 0.2716 | 0.1384 |
+| LGBM_PSHI | 0.2702 | 0.1361 |
+| LGBM_PSI | 0.2592 | 0.1272 |
+| LGBM_PSU | 0.2794 | 0.1813 |
+| LGBM_PSHU | **0.2955** (validation-selected) | **0.1822** (validation-selected) |
 | M1_hist (Hannah) | 0.2478 | 0.1193 |
-| LR_base (Hannah) | 0.2602 | 0.1258 |
-| LR_ingr (Hannah) | 0.2648 | 0.1292 |
+| LR_base (Hannah) | 0.2605 | 0.1264 |
+| LR_ingr (Hannah) | 0.2648 | 0.1232 |
 | MF_author (Hannah) | 0.2611 | n/a |
 | MF_skin (Hannah) | 0.2528 | n/a |
 
-Hannah's baselines use the same past-only history features; her strongest baseline on validation is LR_base on A and LR_ingr on B.
+Hannah's baselines use the same past-only history features; her strongest baseline on validation is MF_author on A (0.2782, just above LR_base at 0.2779) and LR_ingr on B. On B, LR_ingr's validation choice is C = 1.0, and its test AP falls below LR_base; logistic regression picks C on a 200,000-row sample and refits on all training rows with the same C, which weakens regularization about 3× (disclosed, not retuned).
 
-- **Split A:** PSHU (ROC-AUC 0.651) is significantly better than PSH (+0.022, 95% CI [+0.016, +0.029]) and every baseline: LR_base (+0.036, [+0.026, +0.046]), MF_author (+0.035, [+0.022, +0.048]), LR_ingr (+0.032), MF_skin (+0.044), M1_hist (+0.049). Top-10% precision is 35.8% (lift 1.91, vs 1.59 for LR_base). Product history (PSH − PS = +0.032) and reviewer history (PSU − PS = +0.038) each help significantly. Adding ingredients to PSH lowers AP slightly (−0.005). Skin type adds a small significant gain over metadata (+0.004).
-- **Split B (new products):** PSHU (ROC-AUC 0.665) is significantly better than PSH (+0.045, [+0.024, +0.056]) and every baseline: LR_ingr (+0.055, [+0.039, +0.075]), LR_base (+0.058), M1_hist (+0.064); top-10% precision 23.0% (lift 2.27, vs 1.52 for LR_ingr). Reviewer history is the main gain (PSU − PS = +0.068, [+0.048, +0.082]); metadata, brand/category history, skin type and ingredients add nothing significant for a new product.
-- **Reviewer gain:** comes entirely from returning reviewers (32.5% of Split A and 44.6% of Split B test reviews), where AP rises by about +0.09 (A) and +0.12 (B); first-time reviewers gain nothing from it.
-- **Interpretation:** the reviewer's own tendency and the product's track record drive dissatisfaction; skin-type match and ingredients add little.
-- **Learning curves:** Split A PSH and PSHI keep improving on validation until 131 and 86 trees.
+- **Split A:** PSHU (ROC-AUC 0.651) is significantly better than PSH (+0.024, 95% CI [+0.017, +0.031]) and every baseline: LR_base (+0.035, [+0.026, +0.044]), MF_author (+0.034, [+0.021, +0.048]), LR_ingr (+0.031), MF_skin (+0.043), M1_hist (+0.048). Top-10% precision is 35.3% (lift 1.88). Product history (PSH − PS = +0.030) and reviewer history (PSU − PS = +0.037) each help significantly. Skin type adds nothing (PS − P = −0.000, not significant). Ingredients help without history (PSI − PS = +0.017, significant) but not on top of it (PSHI − PSH = −0.001, not significant).
+- **Split B (new products):** PSHU (ROC-AUC 0.671) is significantly better than PSH (+0.044, [+0.020, +0.056]) and every baseline: LR_base (+0.056, [+0.043, +0.076]), LR_ingr (+0.059), M1_hist (+0.063); top-10% precision 23.7% (lift 2.34). Reviewer history is the main gain (PSU − PS = +0.056, [+0.041, +0.068]); metadata, brand/category history, skin type and ingredients add nothing significant for a new product.
+- **Reviewer gain:** measured as PSHU − PSH (overall +0.024 on A, +0.044 on B), it comes entirely from returning reviewers (32.5% of Split A and 44.6% of Split B test reviews), where AP rises by +0.087 (A) and +0.118 (B); first-time reviewers gain nothing from it (−0.002 and −0.005). This breakdown was not run for PSU − PS, so it should not be quoted with those numbers.
+- **Interpretation:** the reviewer's own tendency and the product's track record drive dissatisfaction; skin type adds nothing, and ingredients act only as a stand-in for product identity.
+- **Learning curves:** Split A PSH and PSHI keep improving on validation until 129 and 128 trees.
+- **Run-to-run noise:** LightGBM samples 80% of columns per tree, so removing one column changes every fit; validation differences of about 0.01 between Split B feature sets partly reflect that.
 - Ingredient similarity reaches Split B validation AP 0.1201 (base rate 0.086); no test evaluation was run.
 
 MF_author and MF_skin apply to A only (no vectors for unseen products). New products are reviewed more kindly than established ones, so Split B's base rate is lower; models are not recalibrated for new launches. Catalog metadata are snapshots. Review rows repeat product information, so intervals resample products (A) or families (B). No clinical or causal claim is made.
@@ -101,8 +102,8 @@ CatBoost reference: https://catboost.ai/docs/en/concepts/loss-functions-classifi
 
 **Study outcome (validation only):**
 
-The validation-selected ablation models remain the best options. CatBoost PS reaches validation AP 0.2677 on A and 0.1043 on B; the best tuned LightGBM PS reaches 0.2566 and 0.1102. Against the ablation PS model, CatBoost differs by +0.0028 on A (paired product-bootstrap interval about [−0.011, +0.019]) and −0.0065 on B ([−0.036, +0.014]). Neither establishes an improvement.
+The validation-selected ablation models remain the best options. CatBoost PS reaches validation AP 0.2610 on A and 0.1161 on B; the best tuned LightGBM PS reaches 0.2602 and 0.1098. Against the ablation PS model, CatBoost differs by −0.0076 on A (paired product-bootstrap interval about [−0.019, +0.006]) and +0.0110 on B ([−0.007, +0.032]). Neither establishes an improvement.
 
-With past-only history, the eight regularized Split A PSH settings reach validation AP 0.2784–0.2851. The best is +0.0018 above the ablation PSH model (0.2834), with interval [−0.003, +0.007], so stronger regularization does not change the conclusion. Most of these settings use 190–200 trees, at or near the 200-tree ceiling.
+With past-only history, the eight regularized Split A PSH settings reach validation AP 0.2778–0.2851. The best is +0.0029 above the ablation PSH model (0.2822), with interval [−0.002, +0.008], so stronger regularization does not change the conclusion. These settings use 110–200 trees, several at or near the 200-tree ceiling.
 
 All 68 planned development fits completed. The ablation PS (A and B) and PSH (A) validation predictions were reconstructed from their saved settings and matched the stored AP within 1e-8 before paired comparisons. These exploratory intervals use 100 cluster-bootstrap repetitions and do not account for candidate selection. Two folds provide limited stability evidence; no exhaustive model-optimality claim is made.

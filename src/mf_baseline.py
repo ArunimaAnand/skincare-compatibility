@@ -107,6 +107,7 @@ class LatentFactorModel:
                                  P0.ravel(), Q0.ravel()])
         res = minimize(self._loss_grad, theta0, args=(u, i, y), jac=True,
                        method="L-BFGS-B", options={"maxiter": self.maxiter})
+        res.hess_inv = None   # L-BFGS history (~1 GB at k=16); not used for predictions, frees memory on 8 GB machines
         self.theta_, self.opt_ = res.x, res
         self.train_loss_ = res.fun
         return self
