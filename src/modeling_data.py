@@ -95,7 +95,7 @@ LEAKY_PRODUCT_COLUMNS = ("hl_community_favorite",)
 
 def assemble(reviews, products, split, history, protocol, ingredients=None,
              split_products=None, check_counts=False):
-    """Join the shared files without changing Edith's rows or split assignments.
+    """Join the shared files without changing the rows or split assignments.
     Both splits share the same dates; Split A scores known products, Split B new product families."""
     if protocol not in EXPECTED:
         raise ValueError("protocol must be A or B")

@@ -28,7 +28,7 @@ def report(base, output):
                                  **choice['metrics']))
     baseline = pd.read_csv(base / 'results/baselines_results.csv')
     baseline = baseline.loc[baseline.split.eq('val')].copy()
-    baseline['family'] = 'Hannah baseline'
+    baseline['family'] = 'Baseline'
     baseline['partition'] = 'val'
     combined = pd.concat([val,pd.DataFrame(original),baseline],ignore_index=True)
     combined.to_csv(output / 'validation_comparison.csv',index=False)

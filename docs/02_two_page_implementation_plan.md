@@ -1,6 +1,6 @@
 # IMPLEMENTATION PLAN — Condensed, ~2-page handoff
 
-> Project plan, written before implementation. Everything below is now implemented: the README has the pipeline, owners and results, and [advanced_modeling.md](advanced_modeling.md) has the full tables. Where this plan and the code differ, the code and its documentation are current.
+> Project plan, written before implementation. Everything below is now implemented: the README has the pipeline and results, and [advanced_modeling.md](advanced_modeling.md) has the full tables. Where this plan and the code differ, the code and its documentation are current.
 
 ## Implementation sequence
 
@@ -12,7 +12,7 @@ flowchart LR
     C --> E["Model comparison<br/>LightGBM ablations<br/>+ product and reviewer history"]
     D --> E
     E --> F["Team<br/>Results + notebook + presentation"]
-    classDef default fill:#F9EFF2,stroke:#BE99A5,color:#49343D,stroke-width:1px;
+    classDef default fill:#FFD6E8,stroke:#FF1493,color:#C2187A,stroke-width:1px;
     linkStyle default stroke:#BE99A5,stroke-width:1.5px;
 ```
 
@@ -63,7 +63,7 @@ Everyone writes prediction tables with `row_id, y_true, y_prob, model, protocol,
 
 ## F. Collaboration and integration
 
-Owners: data preparation and EDA (Edith), baseline models (Hannah), ingredient features and shared evaluation code (Brianna), comparative experiments (Arunima). Each workstream has its own branch and reviewed pull request.
+Each workstream has its own branch and reviewed pull request.
 
 ## G. Dates, submission and risk control
 

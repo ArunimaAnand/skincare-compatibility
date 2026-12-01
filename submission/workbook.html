@@ -7988,7 +7988,7 @@ raw files: ['product_info.csv.gz', 'reviews_0-250.csv.gz', 'reviews_1250-end.csv
 </ul>
 <p>The repository keeps the files exactly as downloaded, only gzip-compressed (checksums in <code>docs/dataset_manifest.json</code>).</p>
 <p><strong>What it was collected for.</strong> It is a public scrape intended for review analytics and recommendation exercises. It records only people who chose to write a review, so everything below describes <em>reported</em> satisfaction among reviewers, not product safety or efficacy.</p>
-<h2 id="2.2-Cleaning-the-reviews">2.2 Cleaning the reviews<a class="anchor-link" href="#2.2-Cleaning-the-reviews">¶</a></h2><p>The cleaning code is <code>notebooks/data_cleaning.ipynb</code> (Edith), reproduced here. Every step writes one line to a cleaning log (rows before, rows after, reason).</p>
+<h2 id="2.2-Cleaning-the-reviews">2.2 Cleaning the reviews<a class="anchor-link" href="#2.2-Cleaning-the-reviews">¶</a></h2><p>The cleaning code is <code>notebooks/data_cleaning.ipynb</code>, reproduced here. Every step writes one line to a cleaning log (rows before, rows after, reason).</p>
 </div>
 </div>
 </div>
@@ -8816,7 +8816,7 @@ raw files: ['product_info.csv.gz', 'reviews_0-250.csv.gz', 'reviews_1250-end.csv
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h3 id="Step-3-%E2%80%94-Product-table-and-base-features">Step 3 — Product table and base features<a class="anchor-link" href="#Step-3-%E2%80%94-Product-table-and-base-features">¶</a></h3><p>One row per skincare product, with the product facts the models may use. Ingredient <em>features</em> are Brianna's (TF-IDF in <code>notebooks/ingredient_features.ipynb</code>); this step passes the raw <code>ingredients</code> text through and uses her <code>parse_ingredients</code> (<code>src/ingredients.py</code>) only to group identical formulas.</p>
+<h3 id="Step-3-%E2%80%94-Product-table-and-base-features">Step 3 — Product table and base features<a class="anchor-link" href="#Step-3-%E2%80%94-Product-table-and-base-features">¶</a></h3><p>One row per skincare product, with the product facts the models may use. Ingredient <em>features</em> are the (TF-IDF in <code>notebooks/ingredient_features.ipynb</code>); this step passes the raw <code>ingredients</code> text through and uses the shared <code>parse_ingredients</code> (<code>src/ingredients.py</code>) only to group identical formulas.</p>
 <table>
 <thead>
 <tr>
@@ -8851,7 +8851,7 @@ raw files: ['product_info.csv.gz', 'reviews_0-250.csv.gz', 'reviews_1250-end.csv
 </tr>
 <tr>
 <td><code>ingredients</code>, <code>highlights</code></td>
-<td>Raw text, unchanged, for Brianna and for checking</td>
+<td>Raw text, unchanged, for ingredient parsing and checking</td>
 </tr>
 </tbody>
 </table>
@@ -9350,7 +9350,7 @@ Cross-check with the gift-set category:
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-ipython3"><pre><span></span><span class="c1"># 3.6 product_family_id: identical parsed ingredient lists = same formula (mini + full size, renamed versions)</span>
-<span class="c1"># Uses Brianna's parse_ingredients from the repo (src/ingredients.py), so there is one parser for the whole project.</span>
+<span class="c1"># Uses the parse_ingredients from the repo (src/ingredients.py), so there is one parser for the whole project.</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="n">repo_root</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span> <span class="k">if</span> <span class="p">(</span><span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span> <span class="o">/</span> <span class="s1">'src'</span> <span class="o">/</span> <span class="s1">'ingredients.py'</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="k">else</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span><span class="o">.</span><span class="n">parent</span>
@@ -10062,7 +10062,7 @@ reviews_clean:  909,541 reviews x 19 columns
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<p><strong>Hand-off after Step 3:</strong> <code>products_clean</code> (one row per product) and <code>reviews_clean</code> with <code>row_id</code> (one row per review). Join them on <code>product_id</code>; Brianna's ingredient table also joins on <code>product_id</code>.</p>
+<p><strong>Hand-off after Step 3:</strong> <code>products_clean</code> (one row per product) and <code>reviews_clean</code> with <code>row_id</code> (one row per review). Join them on <code>product_id</code>; the ingredient table also joins on <code>product_id</code>.</p>
 </div>
 </div>
 </div>
@@ -10836,7 +10836,7 @@ reviews_clean:  909,541 reviews x 19 columns
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="2.5-Ingredient-features">2.5 Ingredient features<a class="anchor-link" href="#2.5-Ingredient-features">¶</a></h2><p>Code: <code>src/ingredients.py</code> (Brianna). The raw ingredient text is a Python list stored as a string. Kits list several formulas, each with a header, and some lists break in the middle of a bracket. <code>parse_ingredients</code> repairs broken brackets, removes notes and disclaimers, merges spelling variants of water, and returns a clean list. The same parser defines <code>product_family_id</code> (identical parsed lists = same formula), which Split B uses.</p>
+<h2 id="2.5-Ingredient-features">2.5 Ingredient features<a class="anchor-link" href="#2.5-Ingredient-features">¶</a></h2><p>Code: <code>src/ingredients.py</code>. The raw ingredient text is a Python list stored as a string. Kits list several formulas, each with a header, and some lists break in the middle of a bracket. <code>parse_ingredients</code> repairs broken brackets, removes notes and disclaimers, merges spelling variants of water, and returns a clean list. The same parser defines <code>product_family_id</code> (identical parsed lists = same formula), which Split B uses.</p>
 <p>Features are TF-IDF weights over ingredient tokens. The vocabulary (ingredients appearing in at least 20 training products) and IDF weights are fit on <strong>training products only</strong>, then applied to every product. Both protocols train on the same reviews, so their vocabularies are identical.</p>
 </div>
 </div>
@@ -10916,7 +10916,7 @@ reviews_clean:  909,541 reviews x 19 columns
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="2.6-Exploratory-analysis">2.6 Exploratory analysis<a class="anchor-link" href="#2.6-Exploratory-analysis">¶</a></h2><p>Code: <code>notebooks/eda.ipynb</code> (Edith), reproduced here. It reads the clean files saved above. Each figure ends with a <strong>So what</strong> note on what it means for modeling.</p>
+<h2 id="2.6-Exploratory-analysis">2.6 Exploratory analysis<a class="anchor-link" href="#2.6-Exploratory-analysis">¶</a></h2><p>Code: <code>notebooks/eda.ipynb</code>, reproduced here. It reads the clean files saved above. Each figure ends with a <strong>So what</strong> note on what it means for modeling.</p>
 </div>
 </div>
 </div>
@@ -12878,7 +12878,7 @@ reviews_clean:  909,541 reviews x 19 columns
 </tbody>
 </table>
 <p><strong>Course models we did not use, and why.</strong> Similarity-based recommenders (Jaccard or cosine over who reviewed what) need overlap between users' histories, but most reviewers write a single review and every Split B product is new, so there is almost nothing to compare. Bayesian Personalized Ranking and item2vec/word2vec are built for implicit feedback or interaction sequences, whereas we have an explicit yes/no label to predict as a calibrated probability. Text models of the review itself (bag of words, sentiment) would leak the label, because the review is written together with the answer we predict. Linear SVMs and naive Bayes would be valid classifiers, but logistic regression covers the same linear model class and also gives calibrated probabilities, which the Brier score and calibration checks need. LightGBM goes beyond the course: it is a standard tabular learner that captures feature interactions which logistic regression would need hand-built.</p>
-<h2 id="3.2-Baselines:-M0,-M1-and-logistic-regression">3.2 Baselines: M0, M1 and logistic regression<a class="anchor-link" href="#3.2-Baselines:-M0,-M1-and-logistic-regression">¶</a></h2><p>Code: <code>notebooks/baselines_hannah.ipynb</code> (Hannah), reproduced here. The logistic regression's design matrix is built from <strong>training rows only</strong>: one-hot brand, category, price band and skin type (brands with fewer than 50 training reviews share one column); standardized numeric features; history rates as log-odds plus <code>log(1 + count)</code>; and, for <code>LR_ingr</code>, the ingredient TF-IDF columns.</p>
+<h2 id="3.2-Baselines:-M0,-M1-and-logistic-regression">3.2 Baselines: M0, M1 and logistic regression<a class="anchor-link" href="#3.2-Baselines:-M0,-M1-and-logistic-regression">¶</a></h2><p>Code: <code>notebooks/baselines.ipynb</code>, reproduced here. The logistic regression's design matrix is built from <strong>training rows only</strong>: one-hot brand, category, price band and skin type (brands with fewer than 50 training reviews share one column); standardized numeric features; history rates as log-odds plus <code>log(1 + count)</code>; and, for <code>LR_ingr</code>, the ingredient TF-IDF columns.</p>
 </div>
 </div>
 </div>
@@ -12899,7 +12899,7 @@ reviews_clean:  909,541 reviews x 19 columns
 <span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">average_precision_score</span>
 
 <span class="n">CLEAN</span><span class="p">,</span> <span class="n">RESULTS</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">PROJECT</span> <span class="o">/</span> <span class="s1">'data'</span> <span class="o">/</span> <span class="s1">'clean'</span><span class="p">),</span> <span class="nb">str</span><span class="p">(</span><span class="n">PROJECT</span> <span class="o">/</span> <span class="s1">'results'</span><span class="p">)</span>   <span class="c1"># same folders as above, as strings</span>
-<span class="c1"># Prefer the version tracked with the repo; Colab can still use Brianna's Drive copy</span>
+<span class="c1"># Prefer the version tracked with the repo; Colab can still use the shared Drive copy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="n">repo_root</span> <span class="o">=</span> <span class="n">Path</span><span class="o">.</span><span class="n">cwd</span><span class="p">()</span>
 <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">repo_root</span> <span class="o">/</span> <span class="s1">'src'</span> <span class="o">/</span> <span class="s1">'evaluation.py'</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
@@ -12937,8 +12937,8 @@ reviews_clean:  909,541 reviews x 19 columns
 <span class="n">split_B</span>  <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">CLEAN</span><span class="si">}</span><span class="s1">/split_B.csv'</span><span class="p">)</span>
 <span class="n">feat_A</span>   <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_parquet</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">CLEAN</span><span class="si">}</span><span class="s1">/features_A.parquet'</span><span class="p">)</span>
 <span class="n">feat_B</span>   <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_parquet</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">CLEAN</span><span class="si">}</span><span class="s1">/features_B.parquet'</span><span class="p">)</span>
-<span class="n">ingr_A</span>   <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">RESULTS</span><span class="si">}</span><span class="s1">/ingredients_protocolA.csv'</span><span class="p">)</span>   <span class="c1"># Brianna, fit on Split A training products</span>
-<span class="n">ingr_B</span>   <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">RESULTS</span><span class="si">}</span><span class="s1">/ingredients_protocolB.csv'</span><span class="p">)</span>   <span class="c1"># Brianna, fit on Split B training products</span>
+<span class="n">ingr_A</span>   <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">RESULTS</span><span class="si">}</span><span class="s1">/ingredients_protocolA.csv'</span><span class="p">)</span>   <span class="c1"># fit on Split A training products</span>
+<span class="n">ingr_B</span>   <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">RESULTS</span><span class="si">}</span><span class="s1">/ingredients_protocolB.csv'</span><span class="p">)</span>   <span class="c1"># fit on Split B training products</span>
 
 <span class="c1"># Check we have the frozen versions (Split B: new products, same dates as Split A)</span>
 <span class="n">in_B</span> <span class="o">=</span> <span class="n">split_B</span><span class="p">[</span><span class="s1">'split'</span><span class="p">]</span><span class="o">.</span><span class="n">eq</span><span class="p">(</span><span class="s1">'train'</span><span class="p">)</span> <span class="o">|</span> <span class="o">~</span><span class="n">split_B</span><span class="p">[</span><span class="s1">'family_in_train'</span><span class="p">]</span>
@@ -12951,7 +12951,7 @@ reviews_clean:  909,541 reviews x 19 columns
 <span class="p">})</span>
 <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="n">got</span><span class="p">,</span> <span class="n">want</span><span class="p">)</span> <span class="ow">in</span> <span class="n">expected</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
     <span class="k">if</span> <span class="n">got</span> <span class="o">!=</span> <span class="n">want</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1"> differs from frozen data: got </span><span class="si">{</span><span class="n">got</span><span class="si">}</span><span class="s1">, expected </span><span class="si">{</span><span class="n">want</span><span class="si">}</span><span class="s1">. Ask Edith before running models.'</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1"> differs from frozen data: got </span><span class="si">{</span><span class="n">got</span><span class="si">}</span><span class="s1">, expected </span><span class="si">{</span><span class="n">want</span><span class="si">}</span><span class="s1">. Re-run data_cleaning.ipynb before running models.'</span><span class="p">)</span>
     <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s1">: OK'</span><span class="p">)</span>
 </pre></div>
 </div>
@@ -13080,7 +13080,7 @@ test     69875        0.1012
 <ul>
 <li>Categories, one-hot: brand, category, price band, skin type. Rare brands (&lt; 50 training reviews) share one "infrequent" column; brands never seen in training are encoded in that same "infrequent" column, because the encoder uses <code>handle_unknown='infrequent_if_exist'</code> (this happens for new products in Split B).</li>
 <li>Numbers, standardised: log price, product flags, highlight tags, "best for" claims, skin-claim match, history rates (as log-odds) and their review counts (<code>log(1+n)</code>).</li>
-<li>Ingredients (only <code>LR_ingr</code>): Brianna's per-product ingredient columns, looked up by <code>product_id</code>.</li>
+<li>Ingredients (only <code>LR_ingr</code>): The per-product ingredient columns, looked up by <code>product_id</code>.</li>
 </ul>
 <p>In Split B the product-level history columns are always the category fallback (<code>n_prod = 0</code>), as intended for new products.</p>
 </div>
@@ -13363,7 +13363,7 @@ No class weighting, so predicted probabilities stay calibrated (this matters for
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="3.3-Matrix-factorization-(latent-factor-model)">3.3 Matrix factorization (latent factor model)<a class="anchor-link" href="#3.3-Matrix-factorization-(latent-factor-model)">¶</a></h2><p>Code: <code>src/mf_baseline.py</code> (Hannah). This is the course's latent factor model with a logistic link, fit on observed training reviews only:</p>
+<h2 id="3.3-Matrix-factorization-(latent-factor-model)">3.3 Matrix factorization (latent factor model)<a class="anchor-link" href="#3.3-Matrix-factorization-(latent-factor-model)">¶</a></h2><p>Code: <code>src/mf_baseline.py</code>. This is the course's latent factor model with a logistic link, fit on observed training reviews only:</p>
 <p>$$P(y_{\text{negative}} = 1 \mid u, i) = \sigma(\alpha + \beta_u + \beta_i + \gamma_u \cdot \gamma_i)$$</p>
 <p>$$\min_\theta \; \frac{1}{N}\Big[\sum_{(u,i)} \text{BCE}(y_{ui}, z_{ui}) + \lambda \big(\textstyle\sum_u \beta_u^2 + \sum_i \beta_i^2 + \sum_u \lVert\gamma_u\rVert^2 + \sum_i \lVert\gamma_i\rVert^2\big)\Big]$$</p>
 <p>It is minimized with full-batch L-BFGS and an analytic gradient. Two choices of "user":</p>
@@ -13407,7 +13407,7 @@ No class weighting, so predicted probabilities stay calibrated (this matters for
 <span class="c1"># Uses data['A'] from section 3, so the rows match the other Split A baselines exactly.</span>
 <span class="c1"># lam multiplies a SUM over all biases/factors, while the loss is averaged over ~636k reviews,</span>
 <span class="c1"># so useful values are larger than 1. Grid chosen on validation; the best values fall inside it.</span>
-<span class="c1"># Same grid as mf_baseline_hannah.ipynb (about 30 min on a laptop).</span>
+<span class="c1"># Same grid as mf_baseline.ipynb (about 30 min on a laptop).</span>
 <span class="n">K_GRID</span><span class="p">,</span> <span class="n">LAM_GRID</span><span class="p">,</span> <span class="n">MF_MAXITER</span> <span class="o">=</span> <span class="p">[</span><span class="mi">4</span><span class="p">,</span> <span class="mi">16</span><span class="p">],</span> <span class="p">[</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">30.0</span><span class="p">,</span> <span class="mf">100.0</span><span class="p">,</span> <span class="mf">1000.0</span><span class="p">],</span> <span class="mi">300</span>
 
 <span class="n">authors</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_parquet</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">CLEAN</span><span class="si">}</span><span class="s1">/reviews_clean.parquet'</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s1">'row_id'</span><span class="p">,</span> <span class="s1">'author_id'</span><span class="p">])</span>
@@ -14590,7 +14590,7 @@ No class weighting, so predicted probabilities stay calibrated (this matters for
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="3.4-LightGBM-feature-ablations">3.4 LightGBM feature ablations<a class="anchor-link" href="#3.4-LightGBM-feature-ablations">¶</a></h2><p>Code: <code>src/modeling_data.py</code>, <code>src/advanced_modeling.py</code>, <code>src/modeling_experiments.py</code> (Arunima). Gradient-boosted trees learn the non-linear interactions that logistic regression cannot, such as "this brand × this category × reviewers with a high past rate". They are fast on sparse inputs. The model is fixed and the <strong>inputs vary</strong>, so each comparison isolates one feature group:</p>
+<h2 id="3.4-LightGBM-feature-ablations">3.4 LightGBM feature ablations<a class="anchor-link" href="#3.4-LightGBM-feature-ablations">¶</a></h2><p>Code: <code>src/modeling_data.py</code>, <code>src/advanced_modeling.py</code>, <code>src/modeling_experiments.py</code>. Gradient-boosted trees learn the non-linear interactions that logistic regression cannot, such as "this brand × this category × reviewers with a high past rate". They are fast on sparse inputs. The model is fixed and the <strong>inputs vary</strong>, so each comparison isolates one feature group:</p>
 <table>
 <thead>
 <tr>
@@ -15012,7 +15012,7 @@ No class weighting, so predicted probabilities stay calibrated (this matters for
 <li><strong>Skin-type subgroups</strong> check that no skin type is systematically served worse.</li>
 </ul>
 <p>Split B has a lower base rate than Split A (new launches are reviewed more kindly, Section 2.6), so each split is compared with its own base rate and the two are never pooled.</p>
-<h2 id="4.2-Test-results-for-all-models">4.2 Test results for all models<a class="anchor-link" href="#4.2-Test-results-for-all-models">¶</a></h2><p><code>make_report</code> (<code>src/modeling_evaluation.py</code>) aligns every model's predictions by <code>row_id</code> and label and checks they cover identical rows. It then scores them with the shared <code>evaluate()</code> (<code>src/evaluation.py</code>, Brianna) and runs paired cluster bootstraps (500 resamples of products for A, product families for B).</p>
+<h2 id="4.2-Test-results-for-all-models">4.2 Test results for all models<a class="anchor-link" href="#4.2-Test-results-for-all-models">¶</a></h2><p><code>make_report</code> (<code>src/modeling_evaluation.py</code>) aligns every model's predictions by <code>row_id</code> and label and checks they cover identical rows. It then scores them with the shared <code>evaluate()</code> (<code>src/evaluation.py</code>) and runs paired cluster bootstraps (500 resamples of products for A, product families for B).</p>
 </div>
 </div>
 </div>
@@ -15951,7 +15951,7 @@ Test results. Base rate: {'A': 0.1872, 'B': 0.1012} | models chosen on validatio
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<p>Calibration (reliability diagram), using Brianna's plotting code in <code>src/evaluation_plots.py</code>, and calibration-in-the-large (mean predicted vs observed rate on test):</p>
+<p>Calibration (reliability diagram), using the plotting code in <code>src/evaluation_plots.py</code>, and calibration-in-the-large (mean predicted vs observed rate on test):</p>
 </div>
 </div>
 </div>
@@ -16657,7 +16657,7 @@ Test results. Base rate: {'A': 0.1872, 'B': 0.1012} | models chosen on validatio
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="4.9-Did-a-different-booster-help?-CatBoost-development-study-(validation-only)">4.9 Did a different booster help? CatBoost development study (validation only)<a class="anchor-link" href="#4.9-Did-a-different-booster-help?-CatBoost-development-study-(validation-only)">¶</a></h2><p>Code: <code>src/modeling_study.py</code> and <code>src/modeling_study_report.py</code> (Arunima). Before settling on LightGBM we asked whether the model family, rather than the features, was the bottleneck. <strong>CatBoost</strong> (ordered boosting with native categorical encoding) is the obvious alternative for tables with many categorical columns such as brand and category.</p>
+<h2 id="4.9-Did-a-different-booster-help?-CatBoost-development-study-(validation-only)">4.9 Did a different booster help? CatBoost development study (validation only)<a class="anchor-link" href="#4.9-Did-a-different-booster-help?-CatBoost-development-study-(validation-only)">¶</a></h2><p>Code: <code>src/modeling_study.py</code> and <code>src/modeling_study_report.py</code>. Before settling on LightGBM we asked whether the model family, rather than the features, was the bottleneck. <strong>CatBoost</strong> (ordered boosting with native categorical encoding) is the obvious alternative for tables with many categorical columns such as brand and category.</p>
 <p>The study is <strong>development-only: it never reads the test set.</strong> It compares, on the P+S features:</p>
 <ul>
 <li>two CatBoost settings (depth 4 / L2 10 and depth 6 / L2 30), with brand, category and skin type passed as native categoricals;</li>
@@ -17024,7 +17024,7 @@ Test results. Base rate: {'A': 0.1872, 'B': 0.1012} | models chosen on validatio
 <li><em>One run, one seed.</em> Both MF models match the team's earlier runs exactly (checked outside this notebook; MF uses no product tags).</li>
 </ul>
 <p><strong>Next steps.</strong> A cold-start version of the reviewer signal for first-time reviewers (for example from their stated skin tone and concerns); recalibrating predictions for new launches; tuning the logistic-regression penalty on all training rows; and richer ingredient representations (functional classes, known irritants) that can generalize across formulas.</p>
-<p><em>Contributions: data cleaning, splits, history features and EDA (Edith); ingredient parsing, ingredient features and shared evaluation (Brianna); baselines and matrix factorization (Hannah); LightGBM ablations, bootstrap and follow-up evaluation (Arunima).</em></p>
+<p></p>
 </div>
 </div>
 </div>

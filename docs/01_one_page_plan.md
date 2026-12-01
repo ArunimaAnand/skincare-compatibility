@@ -1,6 +1,6 @@
 # ONE-PAGE PLAN — Skincare Compatibility (CSE 258, Fall 2026)
 
-> Project plan, written before implementation. Everything below is now implemented: the README has the pipeline, owners and results, and [advanced_modeling.md](advanced_modeling.md) has the full tables. Where this plan and the code differ, the code and its documentation are current.
+> Project plan, written before implementation. Everything below is now implemented: the README has the pipeline and results, and [advanced_modeling.md](advanced_modeling.md) has the full tables. Where this plan and the code differ, the code and its documentation are current.
 
 ## Study at a glance
 
@@ -9,7 +9,7 @@ flowchart LR
     A["Review outcome<br/>Recommend or not"] --> B["Compare features<br/>Metadata · skin type · ingredients<br/>Product history · reviewer history"]
     B --> C["Two settings<br/>Known and new products"]
     C --> D["Evidence<br/>Average precision + calibration"]
-    classDef default fill:#F9EFF2,stroke:#BE99A5,color:#49343D,stroke-width:1px;
+    classDef default fill:#FFD6E8,stroke:#FF1493,color:#C2187A,stroke-width:1px;
     linkStyle default stroke:#BE99A5,stroke-width:1.5px;
 ```
 
@@ -31,7 +31,6 @@ flowchart LR
 
 **Metrics.** PR-AUC on `y=1` (primary), ROC-AUC, Brier score + reliability plot, recall among top 10% predicted risk, subgroup metrics with denominators, confidence intervals for key comparisons (resample products for cold start). State class prevalence and compare with a constant baseline.
 
-**Collaboration.** Data cleaning and EDA: Edith. Baselines: Hannah. Ingredients and shared evaluation code: Brianna. Advanced modeling: Arunima.
 
 **Order of work.** Audit data, freeze splits, build history and ingredient features, run baselines, then compare models. Check deadlines on Gradescope.
 

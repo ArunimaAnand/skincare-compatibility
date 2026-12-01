@@ -1,6 +1,6 @@
 # FULL TECHNICAL SPECIFICATION — research, data, models, tests, evaluation and delivery
 
-> Project plan, written before implementation. Everything below is now implemented: the README has the pipeline, owners and results, and [advanced_modeling.md](advanced_modeling.md) has the full tables. Where this plan and the code differ, the code and its documentation are current.
+> Project plan, written before implementation. Everything below is now implemented: the README has the pipeline and results, and [advanced_modeling.md](advanced_modeling.md) has the full tables. Where this plan and the code differ, the code and its documentation are current.
 
 ## Evaluation architecture
 
@@ -14,7 +14,7 @@ flowchart LR
     E --> G["Validation selection<br/>Then fixed test evaluation"]
     F --> H["Report A and B separately<br/>AP + calibration + uncertainty"]
     G --> H
-    classDef default fill:#F9EFF2,stroke:#BE99A5,color:#49343D,stroke-width:1px;
+    classDef default fill:#FFD6E8,stroke:#FF1493,color:#C2187A,stroke-width:1px;
     linkStyle default stroke:#BE99A5,stroke-width:1.5px;
 ```
 
@@ -100,7 +100,7 @@ Validate `0<=y_prob<=1`, no NaNs, same row IDs and label alignment across model 
 
 ## 7. Collaboration interface and suggested APIs
 
-Workstreams: data preparation (Edith), ingredient transformation and shared evaluation (Brianna), baseline training (Hannah), comparative modeling (Arunima). Each implementation should preserve stable row IDs and use the same agreed split manifest for a given protocol.
+Each implementation should preserve stable row IDs and use the same agreed split manifest for a given protocol.
 
 **Saved prediction format:** `row_id, y_true, y_prob, protocol, split_name, model_name` plus `skin_type`, `product_id` for diagnostics. One model per file is fine. Lock `row_id` uniqueness. Final notebook should present executed code/figures and not rely on graders re-running code.
 
