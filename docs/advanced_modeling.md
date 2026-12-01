@@ -4,7 +4,7 @@ Seven LightGBM configurations compare product metadata (P), skin type (S), histo
 
 ## History features
 
-History features are smoothed past dissatisfaction rates (`hist_*`) and the number of reviews behind each rate (`n_*`), with Edith's hierarchy and smoothing (K = 20). They are built in data cleaning (`src/history_features.py`) by one rule for every row, training, validation and test alike: count only **training** reviews from **strictly earlier days**, which is what was known when the review was written. On Split B, training rows also skip their own product family, the situation of a new product, so product-level rates are the category rates. The loader checks that every evaluation row comes after all training rows. Both splits use the rates and the counts.
+History features are smoothed past dissatisfaction rates (`hist_*`) and the number of reviews behind each rate (`n_*`), with the hierarchy and smoothing (K = 20). They are built in data cleaning (`src/history_features.py`) by one rule for every row, training, validation and test alike: count only **training** reviews from **strictly earlier days**, which is what was known when the review was written. On Split B, training rows also skip their own product family, the situation of a new product, so product-level rates are the category rates. The loader checks that every evaluation row comes after all training rows. Both splits use the rates and the counts.
 
 **Reviewer history (U):** each review gets the reviewer's smoothed past non-recommend rate (`rev_rate`, smoothing 5 reviews toward the training rate) and number of earlier training reviews (`rev_n`), from `author_id` (`reviewer_history` in `modeling_data.py`, same counting code as the history features). Every row, on both splits, uses only the reviewer's training reviews from strictly earlier days. Split B training rows also exclude their own product family, because evaluation families never appear in training.
 
@@ -20,7 +20,7 @@ Install `requirements-modeling.txt` in a virtual environment and set `CSE258_BAS
 Required input layout:
 
 - `data/clean/`: reviews_clean.parquet, products_clean.parquet, features_A.parquet, features_B.parquet, split_A.csv, split_B.csv, split_B_products.csv
-- `results/`: ingredients_protocolA.csv, ingredients_protocolB.csv, Hannah's baselines_results.csv and baseline prediction CSVs named pred_MODEL_PROTOCOL.csv
+- `results/`: ingredients_protocolA.csv, ingredients_protocolB.csv, the baselines_results.csv and baseline prediction CSVs named pred_MODEL_PROTOCOL.csv
 - `validation/`: A/B JSON choices for all seven feature configurations
 - `candidate_final/`: all fourteen LightGBM prediction CSVs; `report/` with test_metrics.csv, cluster_bootstrap.csv and figures/calibration_A/B.png, figures/skin_type_A/B.png
 - `followup/`: followup_metrics.csv, followup_skin_types.csv, ingredient_similarity_validation_B.csv, pr_curve_A/B.png, risk_deciles_A/B.png, history_learning_curves_A.png
@@ -47,7 +47,7 @@ python -m src.ingredient_similarity --base "$CSE258_BASE" --output "$CSE258_BASE
 - advanced_modeling.py defines the validation search and the refit at the chosen tree count
 - modeling_experiments.py runs explicitly requested training stages, picks the validation-best feature set, and aligns predictions by row ID
 - modeling_evaluation.py scores saved test predictions, runs paired cluster bootstraps and draws calibration/skin-type figures; it never overwrites an existing report
-- baseline_comparison.py reads Hannah's results table, picks her strongest baseline on validation, and checks her reported test AP against her saved predictions
+- baseline_comparison.py reads the results table, picks the strongest baseline on validation, and checks the reported test AP against the saved predictions
 - modeling_followup.py computes validation-threshold metrics, PR/risk-decile plots and subgroup uncertainty
 - modeling_diagnostics.py records training/validation learning curves, history train/validation distributions, ingredient sparsity and descriptive family effects
 - ingredient_similarity.py implements an exploratory ingredient-neighbor baseline evaluated only on validation
@@ -67,13 +67,13 @@ Test AP (base rates 0.187 on A, 0.101 on B), after removing the leaky "Community
 | LGBM_PSI | 0.2592 | 0.1272 |
 | LGBM_PSU | 0.2794 | 0.1813 |
 | LGBM_PSHU | **0.2955** (validation-selected) | **0.1822** (validation-selected) |
-| M1_hist (Hannah) | 0.2478 | 0.1193 |
-| LR_base (Hannah) | 0.2605 | 0.1264 |
-| LR_ingr (Hannah) | 0.2648 | 0.1232 |
-| MF_author (Hannah) | 0.2611 | n/a |
-| MF_skin (Hannah) | 0.2528 | n/a |
+| M1_hist | 0.2478 | 0.1193 |
+| LR_base | 0.2605 | 0.1264 |
+| LR_ingr | 0.2648 | 0.1232 |
+| MF_author | 0.2611 | n/a |
+| MF_skin | 0.2528 | n/a |
 
-Hannah's baselines use the same past-only history features; her strongest baseline on validation is MF_author on A (0.2782, just above LR_base at 0.2779) and LR_ingr on B. On B, LR_ingr's validation choice is C = 1.0, and its test AP falls below LR_base; logistic regression picks C on a 200,000-row sample and refits on all training rows with the same C, which weakens regularization about 3× (disclosed, not retuned).
+The baselines use the same past-only history features; the strongest baseline on validation is MF_author on A (0.2782, just above LR_base at 0.2779) and LR_ingr on B. On B, LR_ingr's validation choice is C = 1.0, and its test AP falls below LR_base; logistic regression picks C on a 200,000-row sample and refits on all training rows with the same C, which weakens regularization about 3× (disclosed, not retuned).
 
 - **Split A:** PSHU (ROC-AUC 0.651) is significantly better than PSH (+0.024, 95% CI [+0.017, +0.031]) and every baseline: LR_base (+0.035, [+0.026, +0.044]), MF_author (+0.034, [+0.021, +0.048]), LR_ingr (+0.031), MF_skin (+0.043), M1_hist (+0.048). Top-10% precision is 35.3% (lift 1.88). Product history (PSH − PS = +0.030) and reviewer history (PSU − PS = +0.037) each help significantly. Skin type adds nothing (PS − P = −0.000, not significant). Ingredients help without history (PSI − PS = +0.017, significant) but not on top of it (PSHI − PSH = −0.001, not significant).
 - **Split B (new products):** PSHU (ROC-AUC 0.671) is significantly better than PSH (+0.044, [+0.020, +0.056]) and every baseline: LR_base (+0.056, [+0.043, +0.076]), LR_ingr (+0.059), M1_hist (+0.063); top-10% precision 23.7% (lift 2.34). Reviewer history is the main gain (PSU − PS = +0.056, [+0.041, +0.068]); metadata, brand/category history, skin type and ingredients add nothing significant for a new product.

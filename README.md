@@ -35,7 +35,7 @@ flowchart LR
     C --> F["Compare on validation<br/>Known and new products"]
     D --> F
     E --> F
-    classDef default fill:#F9EFF2,stroke:#BE99A5,color:#49343D,stroke-width:1px;
+    classDef default fill:#FFD6E8,stroke:#FF1493,color:#C2187A,stroke-width:1px;
     linkStyle default stroke:#BE99A5,stroke-width:1.5px;
 ```
 
@@ -49,7 +49,7 @@ flowchart LR
     B --> C["Freeze splits<br/>Known / new products, by time"]
     C --> D["Fit and compare<br/>Baselines + feature ablations"]
     D --> E["Evaluate separately<br/>Accuracy of probabilities + ranking"]
-    classDef default fill:#F9EFF2,stroke:#BE99A5,color:#49343D,stroke-width:1px;
+    classDef default fill:#FFD6E8,stroke:#FF1493,color:#C2187A,stroke-width:1px;
     linkStyle default stroke:#BE99A5,stroke-width:1.5px;
 ```
 
@@ -103,16 +103,16 @@ The `.gz` files can also be decompressed locally to ordinary CSVs. Keep generate
 
 Run in this order. Notebooks read and write the shared Google Drive folder `CSE258/final` (layout below; set `CSE258_BASE` to it when running outside Colab). Generated data and predictions stay out of Git.
 
-| Step | Owner | Code | Produces |
-| --- | --- | --- | --- |
-| 1. Clean data, splits, history features | Edith | [`notebooks/data_cleaning.ipynb`](notebooks/data_cleaning.ipynb), [data dictionary](notebooks/DATA_DICTIONARY.md) | `data/clean/`: reviews, products, Split A/B, `features_A/B` |
-| 2. Ingredient features | Brianna | [`notebooks/ingredient_features.ipynb`](notebooks/ingredient_features.ipynb), `src/ingredients.py` | `results/ingredients_protocolA/B.csv` |
-| 3. EDA | Edith | [`notebooks/eda.ipynb`](notebooks/eda.ipynb) | figures and key numbers |
-| 4. Baselines (M0, M1, logistic regression, MF) | Hannah | [`notebooks/baselines_hannah.ipynb`](notebooks/baselines_hannah.ipynb), [`notebooks/mf_baseline_hannah.ipynb`](notebooks/mf_baseline_hannah.ipynb), `src/mf_baseline.py` | `results/baselines_results.csv`, baseline predictions |
-| 5. LightGBM ablations and evaluation | Arunima | [`notebooks/advanced_modeling.ipynb`](notebooks/advanced_modeling.ipynb), `src/modeling_*.py`, [docs](docs/advanced_modeling.md) | validation choices, test predictions, report |
-| 6. Final workbook (everything above in one run) | Hannah (with the team) | [`submission/final_workbook.ipynb`](submission/final_workbook.ipynb) | the graded notebook and `workbook.html` |
+| Step | Code | Produces |
+| --- | --- | --- |
+| 1. Clean data, splits, history features | [`notebooks/data_cleaning.ipynb`](notebooks/data_cleaning.ipynb), [data dictionary](notebooks/DATA_DICTIONARY.md) | `data/clean/`: reviews, products, Split A/B, `features_A/B` |
+| 2. Ingredient features | [`notebooks/ingredient_features.ipynb`](notebooks/ingredient_features.ipynb), `src/ingredients.py` | `results/ingredients_protocolA/B.csv` |
+| 3. EDA | [`notebooks/eda.ipynb`](notebooks/eda.ipynb) | figures and key numbers |
+| 4. Baselines (M0, M1, logistic regression, MF) | [`notebooks/baselines.ipynb`](notebooks/baselines.ipynb), [`notebooks/mf_baseline.ipynb`](notebooks/mf_baseline.ipynb), `src/mf_baseline.py` | `results/baselines_results.csv`, baseline predictions |
+| 5. LightGBM ablations and evaluation | [`notebooks/advanced_modeling.ipynb`](notebooks/advanced_modeling.ipynb), `src/modeling_*.py`, [docs](docs/advanced_modeling.md) | validation choices, test predictions, report |
+| 6. Final workbook (everything above in one run) | [`submission/final_workbook.ipynb`](submission/final_workbook.ipynb) | the graded notebook and `workbook.html` |
 
-Shared code: `src/evaluation.py` and `src/evaluation_plots.py` (Brianna) score and plot every model the same way. History and reviewer features use only training reviews from strictly earlier days, for every row. Settings are chosen on validation only.
+Shared code: `src/evaluation.py` and `src/evaluation_plots.py` score and plot every model the same way. History and reviewer features use only training reviews from strictly earlier days, for every row. Settings are chosen on validation only.
 
 Tests: `python -m pytest -q` from the repository root.
 

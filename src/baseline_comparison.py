@@ -1,4 +1,4 @@
-"""Check Hannah's saved baseline results against her saved test predictions, without fitting models."""
+"""Check the saved baseline results against the saved test predictions, without fitting models."""
 from pathlib import Path
 import pandas as pd
 from sklearn.metrics import average_precision_score
@@ -8,25 +8,25 @@ from src.modeling_experiments import align_predictions
 def _results_table(base):
     path = Path(base) / 'results' / 'baselines_results.csv'
     if not path.exists():
-        raise FileNotFoundError(f"Hannah's results table is missing: {path}")
+        raise FileNotFoundError(f"The results table is missing: {path}")
     return pd.read_csv(path)
 
 
 def baseline_names(base, protocol):
-    """Baselines Hannah ran on this split, in her table's order."""
+    """Baselines run on this split, in the table's order."""
     table = _results_table(base)
     return list(dict.fromkeys(table.loc[table['protocol'].eq(protocol), 'model']))
 
 
 def reported_ap(base):
-    """Test AP from Hannah's results table."""
+    """Test AP from the results table."""
     table = _results_table(base)
     table = table.loc[table['split'].eq('test')]
     return {(r.protocol, r.model): r.pr_auc for r in table.itertuples()}
 
 
 def strongest_baseline(base, protocol):
-    """Hannah's baseline with the highest validation PR-AUC (M0_global excluded)."""
+    """The baseline with the highest validation PR-AUC (M0_global excluded)."""
     table = _results_table(base)
     val = table.loc[table['split'].eq('val') & table['protocol'].eq(protocol) & ~table['model'].eq('M0_global')]
     if val.empty:

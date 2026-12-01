@@ -1,6 +1,6 @@
 # Skincare Mismatch — Data Dictionary
 
-Built by `data_cleaning.ipynb` (Edith). Files live in the shared Drive folder `CSE258/final/data/clean/`.
+Built by `data_cleaning.ipynb`. Files live in the shared Drive folder `CSE258/final/data/clean/`.
 Rows: 909,541 reviews · 2,261 products · 2,044 product families.
 
 ## Rules for every model
@@ -48,7 +48,7 @@ Rows: 909,541 reviews · 2,261 products · 2,044 product families.
 | `has_highlights`, `has_skin_claim` | product has any highlight tag / any "Best for ... Skin" tag | input |
 | `best_for_dry`, `best_for_oily`, `best_for_combination`, `best_for_normal` | product claims to suit that skin type | input (match with reviewer skin type) |
 | `hl_*` | one 0/1 column per highlight tag used by at least 50 products: `hl_aha_glycolic_acid`, `hl_alcohol_free`, `hl_clean_at_sephora`, `hl_clean_planet_positive`, `hl_cruelty_free`, `hl_fragrance_free`, `hl_gluten_free`, `hl_good_for_acne_blemishes`, `hl_good_for_anti_aging`, `hl_good_for_dark_circles`, `hl_good_for_dark_spots`, `hl_good_for_dryness`, `hl_good_for_dullness_uneven_texture`, `hl_good_for_loss_of_firmness`, `hl_good_for_pores`, `hl_good_for_redness`, `hl_hyaluronic_acid`, `hl_hydrating`, `hl_hypoallergenic`, `hl_lactic_acid`, `hl_niacinamide`, `hl_oil_free`, `hl_plumping`, `hl_retinol`, `hl_salicylic_acid`, `hl_spf`, `hl_vegan`, `hl_vitamin_c`, `hl_without_mineral_oil`, `hl_without_parabens`, `hl_without_phthalates`, `hl_without_silicones`, `hl_without_sulfates_sls_sles` | input |
-| `ingredients` | raw ingredient text (parse with Brianna's `parse_ingredients`) | ingredient features |
+| `ingredients` | raw ingredient text (parse with the `parse_ingredients`) | ingredient features |
 | `highlights` | raw highlight list | reference |
 | `product_first_review_date` | date of the first clean review | EDA only |
 
